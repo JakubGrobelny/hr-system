@@ -5,4 +5,7 @@
     <Project Path="src/HrSystem.Domain/HrSystem.Domain.csproj" />
     <Project Path="src/HrSystem.Infrastructure/HrSystem.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HrSystem.Api.Tests/HrSystem.Api.Tests.csproj" />
+  </Folder>
 </Solution>
