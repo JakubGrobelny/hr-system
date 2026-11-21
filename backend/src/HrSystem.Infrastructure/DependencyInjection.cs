@@ -1,4 +1,5 @@
 using HrSystem.Application.Abstractions;
+using HrSystem.Application.Users;
 using HrSystem.Infrastructure.Identity;
 using HrSystem.Infrastructure.Persistence;
 using HrSystem.Infrastructure.Persistence.Seeding;
@@ -46,6 +47,8 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<AppDbContext>()
             .AddSignInManager()
             .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
+
+        services.AddScoped<IUserAdministrationService, UserAdministrationService>();
 
         services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
         services.AddScoped<DatabaseInitializer>();
