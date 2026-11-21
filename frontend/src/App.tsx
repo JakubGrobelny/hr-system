@@ -1,15 +1,21 @@
-import { Center, MantineProvider, Stack, Text, Title } from '@mantine/core'
+import { MantineProvider } from '@mantine/core'
+import { Notifications } from '@mantine/notifications'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider } from 'react-router/dom'
+import { queryClient } from './api/queryClient'
+import { AuthProvider } from './auth/AuthProvider'
+import { router } from './router'
 import { theme } from './theme'
 
 export function App() {
   return (
     <MantineProvider theme={theme} defaultColorScheme="light">
-      <Center mih="100vh">
-        <Stack align="center" gap="xs">
-          <Title order={2}>HR System</Title>
-          <Text c="dimmed">Aplikacja w przygotowaniu.</Text>
-        </Stack>
-      </Center>
+      <Notifications position="top-right" />
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
     </MantineProvider>
   )
 }
