@@ -19,5 +19,8 @@ GET {{baseUrl}}/api/auth/me
 ### Current employee profile
 GET {{baseUrl}}/api/employees/me
 
+### User accounts (Admin only)
+GET {{baseUrl}}/api/admin/users
+
 ### Sign out
 POST {{baseUrl}}/api/auth/logout

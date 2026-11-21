@@ -6,4 +6,6 @@ internal sealed record CurrentUser(Guid Id, string Email, Guid EmployeeId, strin
 
 internal sealed record Employee(Guid Id, string FirstName, string LastName, string Email, bool IsActive);
 
+internal sealed record UserSummary(Guid Id, string Email, Guid EmployeeId, string FullName, string[] Roles, bool IsLockedOut);
+
 internal sealed record Problem(string? Title, int? Status, string? Detail);
