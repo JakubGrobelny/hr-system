@@ -2,5 +2,6 @@
   <Folder Name="/src/">
     <Project Path="src/HrSystem.Application/HrSystem.Application.csproj" />
     <Project Path="src/HrSystem.Domain/HrSystem.Domain.csproj" />
+    <Project Path="src/HrSystem.Infrastructure/HrSystem.Infrastructure.csproj" />
   </Folder>
 </Solution>
