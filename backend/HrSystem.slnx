@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HrSystem.Domain/HrSystem.Domain.csproj" />
+  </Folder>
+</Solution>
