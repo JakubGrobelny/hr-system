@@ -140,6 +140,25 @@ by `GlobalExceptionHandler`:
   `AppDbContext.SaveChanges` using an injectable `TimeProvider` (testable clock).
 - Timestamps are stored as `timestamp with time zone` (UTC).
 
+### 2.5 Tests
+
+`HrSystem.Api.Tests` contains integration tests that run the real API in memory
+(`WebApplicationFactory`) against a **real PostgreSQL 17** database:
+
+- [Testcontainers](https://dotnet.testcontainers.org/) starts one PostgreSQL container (same image
+  as in `docker-compose.yml`) per test run. Each test class gets its own empty database on it, which
+  the API migrates and seeds on startup through the same code path as in production. Test classes
+  are isolated from each other and run in parallel.
+- API tests (`AuthTests`, `EmployeesTests`, …) send HTTP requests with a session cookie and check
+  status codes, problem details and JSON contracts.
+- Database tests (`Persistence/`) check what only PostgreSQL can show: all migrations apply and match
+  the EF Core model, and integrity rules (unique indexes, foreign keys, and later CHECK and exclusion
+  constraints and triggers) are enforced by the database itself. `DatabaseAssert.RejectsAsync`
+  asserts that PostgreSQL rejected a change with a given SQLSTATE and constraint name.
+
+The EF Core in-memory provider is deliberately not used, because it ignores constraints, transactions
+and SQL translation, so it would hide exactly the errors these tests are meant to catch.
+
 ## 3. Security
 
 | Requirement (2.3.3)                 | Implementation |
@@ -203,6 +222,7 @@ variables (`.env`).
 3. **Application** – DTOs and a `<Module>Service` registered in `AddApplication()`; enforce
    data-level permissions here using `ICurrentUser`.
 4. **Api** – controller under `api/<module>` with the appropriate `[Authorize(Policy = …)]`.
-5. **Tests** – integration tests in `HrSystem.Api.Tests`.
+5. **Tests** – integration tests in `HrSystem.Api.Tests`: API behaviour and permissions, plus tests
+   in `Persistence/` for every database constraint the module adds.
 6. **Frontend** – `features/<module>/` (API + pages), register the page in `router.tsx`; the menu
    entry already exists in `layout/navigation.ts`.
