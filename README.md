@@ -21,7 +21,7 @@ backend/                     ASP.NET Core solution (HrSystem.slnx)
   src/HrSystem.Application/    use cases (application services), DTOs, abstractions
   src/HrSystem.Infrastructure/ EF Core + PostgreSQL, ASP.NET Core Identity, migrations, seeding
   src/HrSystem.Api/            REST controllers, authentication/authorization, error handling
-  tests/HrSystem.Api.Tests/    integration tests of the HTTP API
+  tests/HrSystem.Api.Tests/    integration tests of the HTTP API and the database (PostgreSQL)
 frontend/                    React single-page application
 docs/                        technical documentation
 docker-compose.yml           full local environment
@@ -42,7 +42,7 @@ The application is then available at <http://localhost:8080>. PostgreSQL is also
 ### Option B – local development
 
 Requirements: [.NET SDK 10](https://dotnet.microsoft.com/download), Node.js 24 (≥ 22.22) and Docker
-(for PostgreSQL only).
+(for PostgreSQL and the backend tests).
 
 ```bash
 # 1. Database
@@ -96,9 +96,13 @@ docker compose exec -T db pg_restore -U hr -d hr_system --clean --if-exists < ba
 ### Tests and checks
 
 ```bash
-cd backend && dotnet test                         # API integration tests
+cd backend && dotnet test                         # API and database integration tests
 cd frontend && npm test && npm run lint && npm run typecheck
 ```
+
+The backend tests run against a real PostgreSQL 17 database, which
+[Testcontainers](https://dotnet.testcontainers.org/) starts in Docker, so Docker has to be running.
+The container is created and removed automatically.
 
 ## Schedule
 
