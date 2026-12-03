@@ -1,8 +1,8 @@
 import { Anchor, Avatar, Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { IconArrowLeft, IconMail } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import { Field } from '../../components/Field'
 import { QueryState } from '../../pages/QueryState'
 import { employeeKeys, employeesApi, fullName, type Employee } from '../employees/api'
 import { EmployeeTable, EmployeeLink } from './EmployeeTable'
@@ -22,17 +22,6 @@ export function EmployeeProfilePage() {
       </Group>
       <QueryState query={employee}>{(data) => <Profile employee={data} />}</QueryState>
     </Stack>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
-        {label}
-      </Text>
-      {children}
-    </div>
   )
 }
 
