@@ -1,5 +1,6 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.Users;
+using HrSystem.Domain.Projects;
 using HrSystem.Infrastructure.Identity;
 using HrSystem.Infrastructure.Persistence;
 using HrSystem.Infrastructure.Persistence.Seeding;
@@ -29,7 +30,11 @@ public static class DependencyInjection
             }
 
             options
-                .UseNpgsql(connectionString)
+                .UseNpgsql(connectionString, npgsql =>
+                {
+                    // C# enums stored as PostgreSQL enum types (labels in snake_case, e.g. 'active').
+                    npgsql.MapEnum<ProjectStatus>("project_status");
+                })
                 .UseSnakeCaseNamingConvention();
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

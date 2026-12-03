@@ -1,7 +1,10 @@
+using HrSystem.Infrastructure.Identity;
 using HrSystem.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using DomainEmployee = HrSystem.Domain.Employees.Employee;
 
 namespace HrSystem.Api.Tests.Infrastructure;
 
@@ -40,6 +43,31 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         await using var scope = Services.CreateAsyncScope();
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>
+    /// Creates another user account with an employee profile and the given roles, e.g. a second
+    /// manager. Returns its e-mail; the password is <see cref="Password"/>.
+    /// </summary>
+    public async Task<string> CreateUserAsync(params string[] roles)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        var email = $"{Guid.NewGuid():N}@hr.local";
+        var employee = new DomainEmployee("Test", "Użytkownik", email, new DateOnly(2024, 1, 1));
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            Employee = employee,
+            EmployeeId = employee.Id,
+        };
+
+        Assert.True((await userManager.CreateAsync(user, Password)).Succeeded);
+        Assert.True((await userManager.AddToRolesAsync(user, roles)).Succeeded);
+        return email;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
