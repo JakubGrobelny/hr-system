@@ -1,6 +1,7 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
+using HrSystem.Domain.Organization;
 using HrSystem.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -11,7 +12,18 @@ namespace HrSystem.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IAppDbContext
 {
+    /// <summary>
+    /// ICU collation that compares text case-insensitively ("Backend" = "backend"). Columns using
+    /// it get case-insensitive equality and unique indexes. PostgreSQL 17 does not support LIKE on
+    /// such columns, so it is only used for names that are not searched with LIKE.
+    /// </summary>
+    public const string CaseInsensitiveCollation = "case_insensitive";
+
     public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<Team> Teams => Set<Team>();
+
+    public DbSet<Position> Positions => Set<Position>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -28,6 +40,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.HasCollation(CaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
         // Shorter, schema-friendly names for the ASP.NET Core Identity tables.
         builder.Entity<ApplicationUser>().ToTable("users");

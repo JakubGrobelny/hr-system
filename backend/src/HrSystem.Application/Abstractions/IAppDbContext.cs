@@ -1,4 +1,5 @@
 using HrSystem.Domain.Employees;
+using HrSystem.Domain.Organization;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrSystem.Application.Abstractions;
@@ -10,6 +11,10 @@ namespace HrSystem.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<Employee> Employees { get; }
+
+    DbSet<Team> Teams { get; }
+
+    DbSet<Position> Positions { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

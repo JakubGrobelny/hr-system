@@ -1,3 +1,4 @@
+using HrSystem.Application.Common;
 using HrSystem.Application.Common.Security;
 using HrSystem.Domain.Employees;
 using HrSystem.Infrastructure.Identity;
@@ -17,15 +18,23 @@ public sealed class DatabaseInitializer(
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<Guid>> roleManager,
     IOptions<SeedOptions> options,
+    TimeProvider timeProvider,
     ILogger<DatabaseInitializer> logger)
 {
-    private sealed record SeedUser(string Email, string FirstName, string LastName, string[] Roles);
+    private sealed record SeedUser(
+        string Email,
+        string FirstName,
+        string LastName,
+        string[] Roles,
+        DateOnly HireDate,
+        string? ManagerEmail = null);
 
+    // Ordered so that a manager is created before the people reporting to them.
     private static readonly SeedUser[] DemoUsers =
     [
-        new("hr@hr.local", "Anna", "Kowalska", [Roles.Employee, Roles.Hr]),
-        new("manager@hr.local", "Piotr", "Nowak", [Roles.Employee, Roles.Manager]),
-        new("employee@hr.local", "Jan", "Wiśniewski", [Roles.Employee]),
+        new("hr@hr.local", "Anna", "Kowalska", [Roles.Employee, Roles.Hr], new DateOnly(2021, 3, 1)),
+        new("manager@hr.local", "Piotr", "Nowak", [Roles.Employee, Roles.Manager], new DateOnly(2019, 9, 2)),
+        new("employee@hr.local", "Jan", "Wiśniewski", [Roles.Employee], new DateOnly(2023, 2, 1), ManagerEmail: "manager@hr.local"),
     ];
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -62,7 +71,7 @@ public sealed class DatabaseInitializer(
         }
 
         await EnsureUserAsync(
-            new SeedUser(seed.AdminEmail, "Administrator", "Systemu", [Roles.Employee, Roles.Admin]),
+            new SeedUser(seed.AdminEmail, "Administrator", "Systemu", [Roles.Employee, Roles.Admin], timeProvider.GetBusinessToday()),
             seed.AdminPassword);
     }
 
@@ -88,7 +97,15 @@ public sealed class DatabaseInitializer(
             return;
         }
 
-        var employee = new Employee(seed.FirstName, seed.LastName, seed.Email);
+        var employee = new Employee(seed.FirstName, seed.LastName, seed.Email, seed.HireDate);
+        if (seed.ManagerEmail is not null)
+        {
+            employee.ReportTo(await db.Employees
+                .Where(e => e.Email == seed.ManagerEmail)
+                .Select(e => (Guid?)e.Id)
+                .FirstOrDefaultAsync());
+        }
+
         var user = new ApplicationUser
         {
             UserName = employee.Email,

@@ -37,14 +37,14 @@ public sealed class DatabaseTests(HrSystemApiFactory factory) : IClassFixture<Hr
         var email = $"{Guid.NewGuid():N}@hr.local";
         await factory.ExecuteDbContextAsync(db =>
         {
-            db.Employees.Add(new Employee("Ewa", "Zielińska", email));
+            db.Employees.Add(new Employee("Ewa", "Zielińska", email, new DateOnly(2024, 1, 1)));
             return db.SaveChangesAsync();
         });
 
         var error = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.UniqueViolation, () =>
             factory.ExecuteDbContextAsync(db =>
             {
-                db.Employees.Add(new Employee("Ewa", "Zielińska-Nowak", email));
+                db.Employees.Add(new Employee("Ewa", "Zielińska-Nowak", email, new DateOnly(2024, 1, 1)));
                 return db.SaveChangesAsync();
             }));
 

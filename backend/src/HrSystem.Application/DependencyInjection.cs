@@ -1,4 +1,5 @@
 using HrSystem.Application.Employees;
+using HrSystem.Application.Organization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HrSystem.Application;
@@ -12,6 +13,9 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<EmployeeService>();
+        services.AddScoped<EmployeeAdministrationService>();
+        services.AddScoped<TeamService>();
+        services.AddScoped<PositionService>();
 
         return services;
     }

@@ -14,6 +14,8 @@ namespace HrSystem.Api.Tests.Infrastructure;
 public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@hr.local";
+    public const string HrEmail = "hr@hr.local";
+    public const string ManagerEmail = "manager@hr.local";
     public const string EmployeeEmail = "employee@hr.local";
     public const string Password = "Test123!";
 
