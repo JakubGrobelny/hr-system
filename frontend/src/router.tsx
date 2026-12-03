@@ -3,6 +3,9 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireRole } from './auth/RequireRole'
 import { UsersPage } from './features/admin/UsersPage'
+import { HrPage } from './features/hr/HrPage'
+import { EmployeeProfilePage } from './features/organization/EmployeeProfilePage'
+import { OrganizationPage } from './features/organization/OrganizationPage'
 import { AppLayout } from './layout/AppLayout'
 import { allModules, type ModuleKey } from './layout/navigation'
 import { DashboardPage } from './pages/DashboardPage'
@@ -14,8 +17,13 @@ import { RouteErrorPage } from './pages/RouteErrorPage'
 /** Pages implemented so far; remaining modules render a placeholder until their milestone. */
 const pages: Partial<Record<ModuleKey, ReactNode>> = {
   dashboard: <DashboardPage />,
+  organization: <OrganizationPage />,
+  hr: <HrPage />,
   adminUsers: <UsersPage />,
 }
+
+/** Pages below a module's main page; they are visible to everyone who can open the module. */
+const subpageRoutes: RouteObject[] = [{ path: 'organization/employees/:id', element: <EmployeeProfilePage /> }]
 
 const moduleRoutes: RouteObject[] = allModules.map((module) => {
   const element = (
@@ -33,7 +41,7 @@ export const router = createBrowserRouter([
       {
         path: '/',
         element: <AppLayout />,
-        children: [...moduleRoutes, { path: '*', element: <NotFoundPage /> }],
+        children: [...moduleRoutes, ...subpageRoutes, { path: '*', element: <NotFoundPage /> }],
       },
     ],
   },

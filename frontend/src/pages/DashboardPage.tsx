@@ -1,9 +1,10 @@
-import { Badge, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Anchor, Badge, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
 import { employeesApi, employeeKeys } from '../features/employees/api'
+import { profilePath } from '../features/organization/paths'
 import { Milestones, allModules, visibleNavigation } from '../layout/navigation'
 import { QueryState } from './QueryState'
 
@@ -34,6 +35,18 @@ export function DashboardPage() {
               <Text size="sm" c="dimmed">
                 {employee.email}
               </Text>
+              <Text size="sm">
+                {[employee.position?.name, employee.team?.name].filter(Boolean).join(' · ') ||
+                  'Stanowisko i zespół nie zostały jeszcze przypisane.'}
+              </Text>
+              {employee.manager && (
+                <Text size="sm">
+                  Przełożony:{' '}
+                  <Anchor component={Link} to={profilePath(employee.manager.id)}>
+                    {employee.manager.name}
+                  </Anchor>
+                </Text>
+              )}
               <Group gap="xs" mt="xs">
                 {user.roles.map((role) => (
                   <Badge key={role} variant="light">

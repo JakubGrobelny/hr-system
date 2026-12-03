@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, api, getErrorMessage, isUnauthorized } from './client'
+import { ApiError, api, getErrorMessage, isUnauthorized, withQuery } from './client'
 
 function mockFetch(response: Response) {
   const fetchMock = vi.fn().mockResolvedValue(response)
@@ -55,6 +55,19 @@ describe('api client', () => {
     const error = await api.get('/api/auth/me').catch((e: unknown) => e)
 
     expect(isUnauthorized(error)).toBe(true)
+  })
+})
+
+describe('withQuery', () => {
+  it('encodes defined parameters and skips empty ones', () => {
+    expect(withQuery('/api/employees', { search: 'jan wiś', teamId: undefined, managerId: '', includeFormer: false })).toBe(
+      '/api/employees?search=jan+wi%C5%9B',
+    )
+    expect(withQuery('/api/employees', { includeFormer: true })).toBe('/api/employees?includeFormer=true')
+  })
+
+  it('returns the bare path when there are no parameters', () => {
+    expect(withQuery('/api/employees', { search: undefined })).toBe('/api/employees')
   })
 })
 
