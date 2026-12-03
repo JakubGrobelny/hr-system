@@ -6,17 +6,20 @@ interface ConfirmDialogProps {
   title: string
   children: ReactNode
   confirmLabel?: string
+  /** Color of the confirm button: red for destructive actions (the default). */
+  confirmColor?: string
   loading?: boolean
   onConfirm: () => void
   onClose: () => void
 }
 
-/** Asks the user to confirm a destructive action. */
+/** Asks the user to confirm an action with lasting effects, e.g. deleting something. */
 export function ConfirmDialog({
   opened,
   title,
   children,
   confirmLabel = 'Usuń',
+  confirmColor = 'red',
   loading,
   onConfirm,
   onClose,
@@ -28,7 +31,7 @@ export function ConfirmDialog({
         <Button variant="default" onClick={onClose}>
           Anuluj
         </Button>
-        <Button color="red" loading={loading} onClick={onConfirm}>
+        <Button color={confirmColor} loading={loading} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </Group>
