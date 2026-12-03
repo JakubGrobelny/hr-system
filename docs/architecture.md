@@ -87,6 +87,33 @@ frontend.
 The `Employee` entity is shared by all modules: every user account is linked to exactly one employee
 profile, and time entries, absence requests, reviews etc. reference the employee.
 
+Roles decide who may *start* an action. Rights over a particular record come from the data, and
+the application services check them:
+
+| Record | Who may change it |
+|--------|-------------------|
+| Team, position, employee record | HR (role) |
+| Client | managers (role) |
+| Project: create | managers (role); the creator becomes the **owner** |
+| Project: edit, change status, hand over, assign members | the project's owner, or an administrator (e.g. when the owner has left) |
+| Timesheet, absence request: approve | the employee's direct manager or their active deputy, not the Manager role |
+
+#### Project lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active
+    Active --> Closed: close
+    Closed --> Active: reopen
+    Active --> Archived: archive
+    Closed --> Archived: archive
+    Archived --> Closed: restore
+```
+
+Only members of an **active** project can register new time entries in it. A closed project can be
+reopened. An archived project is read-only: its data and members cannot change, and it does not
+block its name for new projects of the client.
+
 ### 2.3 Request processing
 
 ```mermaid
@@ -157,8 +184,13 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 
 | Rule | Mechanism |
 |------|-----------|
-| Team and position names are unique regardless of letter case | ICU collation `case_insensitive` (`und-u-ks-level2`, non-deterministic) on the `name` columns + unique indexes |
-| Names are not blank | `CHECK (btrim(name) <> '')` on `teams`, `positions` |
+| Team, position and client names are unique regardless of letter case | ICU collation `case_insensitive` (`und-u-ks-level2`, non-deterministic) on the `name` columns + unique indexes |
+| Names are not blank | `CHECK (btrim(name) <> '')` on `teams`, `positions`, `clients`, `projects` |
+| A project has one of the defined statuses | PostgreSQL enum type `project_status` (`active`, `closed`, `archived`), mapped from the C# enum `ProjectStatus` with Npgsql `MapEnum` |
+| A client's projects have unique names, but archived projects free their names | partial unique index `ix_projects_client_id_name` on `(client_id, name) WHERE status <> 'archived'` (the column collation makes it case-insensitive) |
+| Project timestamps match the status (active: none, closed: `closed_at`, archived: both, archived after closed) | `CHECK` `ck_projects_status_dates` |
+| An employee is assigned to a project at most once | composite primary key `pk_project_members (project_id, employee_id)` |
+| Clients with projects, project owners and members cannot be deleted | foreign keys with `ON DELETE RESTRICT` (members of a project are removed with it: `CASCADE`) |
 | An employee is not their own manager | `CHECK (manager_id <> id)` – `ck_employees_manager_not_self` |
 | Employment does not end before it starts | `CHECK (employment_end_date IS NULL OR employment_end_date >= hire_date)` |
 | No cycles in the reporting chain (A → B → A) | trigger `trg_employees_manager_hierarchy`: a recursive CTE walks up from the new manager; a transaction-level advisory lock serializes hierarchy changes so concurrent updates cannot create a cycle together |

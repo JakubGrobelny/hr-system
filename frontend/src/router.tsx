@@ -6,6 +6,8 @@ import { UsersPage } from './features/admin/UsersPage'
 import { HrPage } from './features/hr/HrPage'
 import { EmployeeProfilePage } from './features/organization/EmployeeProfilePage'
 import { OrganizationPage } from './features/organization/OrganizationPage'
+import { ProjectDetailPage } from './features/projects/ProjectDetailPage'
+import { ProjectsPage } from './features/projects/ProjectsPage'
 import { AppLayout } from './layout/AppLayout'
 import { allModules, type ModuleKey } from './layout/navigation'
 import { DashboardPage } from './pages/DashboardPage'
@@ -18,12 +20,16 @@ import { RouteErrorPage } from './pages/RouteErrorPage'
 const pages: Partial<Record<ModuleKey, ReactNode>> = {
   dashboard: <DashboardPage />,
   organization: <OrganizationPage />,
+  projects: <ProjectsPage />,
   hr: <HrPage />,
   adminUsers: <UsersPage />,
 }
 
 /** Pages below a module's main page; they are visible to everyone who can open the module. */
-const subpageRoutes: RouteObject[] = [{ path: 'organization/employees/:id', element: <EmployeeProfilePage /> }]
+const subpageRoutes: RouteObject[] = [
+  { path: 'organization/employees/:id', element: <EmployeeProfilePage /> },
+  { path: 'projects/:id', element: <ProjectDetailPage /> },
+]
 
 const moduleRoutes: RouteObject[] = allModules.map((module) => {
   const element = (
