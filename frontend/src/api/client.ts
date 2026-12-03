@@ -69,6 +69,18 @@ export const api = {
   delete: <T>(path: string, init?: RequestOptions) => apiFetch<T>(path, { ...init, method: 'DELETE' }),
 }
 
+/** Appends the defined, non-empty parameters to the path as a query string. `false` is omitted too. */
+export function withQuery(path: string, params: Record<string, string | boolean | undefined | null>): string {
+  const query = new URLSearchParams()
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '' && value !== false) {
+      query.set(name, String(value))
+    }
+  }
+  const queryString = query.toString()
+  return queryString ? `${path}?${queryString}` : path
+}
+
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }

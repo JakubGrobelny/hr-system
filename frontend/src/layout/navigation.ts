@@ -158,7 +158,7 @@ export const navigation: NavigationSection[] = [
         description:
           'Profile pracowników, warunki i historia zatrudnienia, wynagrodzenia, limity urlopowe oraz cykle ocen.',
         roles: [Roles.Hr],
-        milestone: Milestones.remaining,
+        milestone: Milestones.core,
       },
     ],
   },
