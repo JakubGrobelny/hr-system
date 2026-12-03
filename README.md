@@ -71,6 +71,10 @@ Created when `Seed:DemoUsers` is enabled (Development and the default Docker set
 | `manager@hr.local`  | `Demo123!`  | Manager, Employee       |
 | `employee@hr.local` | `Demo123!`  | Employee                |
 
+Jan Wiśniewski (`employee@hr.local`) reports to Piotr Nowak (`manager@hr.local`). Approving
+timesheets and absence requests follows this reporting line, set by HR, not the Manager role. The
+Manager role only allows creating projects.
+
 Change these passwords (`.env`) and set `SEED_DEMO_USERS=false` for any non-local deployment.
 
 ## Development
