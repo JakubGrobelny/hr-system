@@ -2,6 +2,7 @@ using HrSystem.Application.Abstractions;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Organization;
+using HrSystem.Domain.Projects;
 using HrSystem.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -24,6 +25,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Team> Teams => Set<Team>();
 
     public DbSet<Position> Positions => Set<Position>();
+
+    public DbSet<Client> Clients => Set<Client>();
+
+    public DbSet<Project> Projects => Set<Project>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

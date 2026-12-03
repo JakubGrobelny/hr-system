@@ -40,6 +40,38 @@ internal static class HttpClientExtensions
         return await response.ReadAsAsync<Position>();
     }
 
+    public static async Task<CurrentUser> GetCurrentUserAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<CurrentUser>("/api/auth/me"))!;
+
+    /// <summary>Creates a client (customer); the HTTP client must be signed in as a manager.</summary>
+    public static async Task<Client> CreateCustomerAsync(this HttpClient client, string? name = null)
+    {
+        var response = await client.PostAsJsonAsync("/api/clients", new { name = name ?? $"Klient {Guid.NewGuid():N}" });
+        return await response.ReadAsAsync<Client>();
+    }
+
+    /// <summary>
+    /// Creates a project, for a new client unless <paramref name="clientId"/> is given. The HTTP
+    /// client must be signed in as a manager, who becomes the owner.
+    /// </summary>
+    public static async Task<Project> CreateProjectAsync(this HttpClient client, Guid? clientId = null, string? name = null)
+    {
+        clientId ??= (await client.CreateCustomerAsync()).Id;
+        var response = await client.PostAsJsonAsync("/api/projects", new
+        {
+            name = name ?? $"Projekt {Guid.NewGuid():N}",
+            description = "Opis projektu",
+            clientId,
+        });
+        return await response.ReadAsAsync<Project>();
+    }
+
+    public static Task<HttpResponseMessage> ChangeProjectStatusAsync(this HttpClient client, Guid projectId, string status) =>
+        client.PutAsJsonAsync($"/api/projects/{projectId}/status", new { status });
+
+    public static Task<HttpResponseMessage> AddProjectMembersAsync(this HttpClient client, Guid projectId, params Guid[] employeeIds) =>
+        client.PostAsJsonAsync($"/api/projects/{projectId}/members", new { employeeIds });
+
     /// <summary>Creates an employee through the HR API; the client must be signed in as HR.</summary>
     public static async Task<EmployeeRecord> CreateEmployeeAsync(
         this HttpClient client,

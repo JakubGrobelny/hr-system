@@ -25,6 +25,25 @@ internal sealed record Team(Guid Id, string Name, string? Description, int Membe
 
 internal sealed record Position(Guid Id, string Name, int EmployeeCount);
 
+internal sealed record Client(Guid Id, string Name, int ProjectCount);
+
+internal sealed record ProjectSummary(
+    Guid Id, string Name, Ref Client, string Status, Ref Owner, int MemberCount, bool IsMember, bool CanManage);
+
+internal sealed record Project(
+    Guid Id,
+    string Name,
+    string? Description,
+    Ref Client,
+    string Status,
+    Ref Owner,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ClosedAt,
+    DateTimeOffset? ArchivedAt,
+    bool IsMember,
+    bool CanManage,
+    Employee[] Members);
+
 internal sealed record UserSummary(Guid Id, string Email, Guid EmployeeId, string FullName, string[] Roles, bool IsLockedOut);
 
 internal sealed record Problem(string? Title, int? Status, string? Detail);
