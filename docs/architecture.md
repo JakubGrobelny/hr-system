@@ -124,8 +124,15 @@ by `GlobalExceptionHandler`:
 | no/expired session          | 401 Unauthorized            |
 | missing role / `ForbiddenAccessException` | 403 Forbidden |
 | `NotFoundException`         | 404 Not Found               |
+| `ConflictException` (e.g. duplicate name, team still has members) | 409 Conflict |
 | `DomainException`           | 422 Unprocessable Entity    |
+| PostgreSQL unique / exclusion / foreign key violation | 409 Conflict (generic message) |
+| PostgreSQL CHECK violation (also raised by triggers) | 422 Unprocessable Entity (generic message) |
 | any other exception         | 500 (details are logged, not returned) |
+
+The application validates business rules first and returns a specific message. A database constraint
+is normally reached only by a concurrent change, so its response deliberately reveals no SQL or
+constraint names.
 
 ### 2.4 Data access
 
@@ -138,7 +145,25 @@ by `GlobalExceptionHandler`:
   and known before the row is inserted.
 - `created_at` / `updated_at` of entities implementing `IAuditableEntity` are set in
   `AppDbContext.SaveChanges` using an injectable `TimeProvider` (testable clock).
-- Timestamps are stored as `timestamp with time zone` (UTC).
+- Timestamps are stored as `timestamp with time zone` (UTC). Calendar dates (hire date, leave days)
+  are `date` columns (`DateOnly`). "Today" and other business dates are computed in the company's
+  time zone, Europe/Warsaw (`BusinessTime`), regardless of the server's time zone.
+
+#### Integrity rules enforced by PostgreSQL
+
+Business rules are validated in the application, which gives clear error messages. The rules that
+protect data integrity are **also** enforced by the database, so they hold for concurrent requests,
+bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Tests/Persistence`.
+
+| Rule | Mechanism |
+|------|-----------|
+| Team and position names are unique regardless of letter case | ICU collation `case_insensitive` (`und-u-ks-level2`, non-deterministic) on the `name` columns + unique indexes |
+| Names are not blank | `CHECK (btrim(name) <> '')` on `teams`, `positions` |
+| An employee is not their own manager | `CHECK (manager_id <> id)` – `ck_employees_manager_not_self` |
+| Employment does not end before it starts | `CHECK (employment_end_date IS NULL OR employment_end_date >= hire_date)` |
+| No cycles in the reporting chain (A → B → A) | trigger `trg_employees_manager_hierarchy`: a recursive CTE walks up from the new manager; a transaction-level advisory lock serializes hierarchy changes so concurrent updates cannot create a cycle together |
+| Teams, positions and managers referenced by employees cannot be deleted | foreign keys with `ON DELETE RESTRICT` |
+| One account per employee, unique e-mail | unique indexes `ix_users_employee_id`, `ix_employees_email` |
 
 ### 2.5 Tests
 
