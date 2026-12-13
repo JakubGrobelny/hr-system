@@ -389,6 +389,41 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                     b.ToTable("project_members", (string)null);
                 });
 
+            modelBuilder.Entity("HrSystem.Domain.SettlementPeriods.ClosedPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ClosedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closed_periods");
+
+                    b.HasIndex("ClosedById")
+                        .HasDatabaseName("ix_closed_periods_closed_by_id");
+
+                    b.ToTable("closed_periods", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_closed_periods_calendar_month", "extract(day FROM start_date) = 1 AND end_date = (start_date + interval '1 month' - interval '1 day')::date");
+                        });
+                });
+
             modelBuilder.Entity("HrSystem.Domain.TimeTracking.TimeEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -910,6 +945,18 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_project_members_projects_project_id");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("HrSystem.Domain.SettlementPeriods.ClosedPeriod", b =>
+                {
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_closed_periods_employees_closed_by_id");
+
+                    b.Navigation("ClosedBy");
                 });
 
             modelBuilder.Entity("HrSystem.Domain.TimeTracking.TimeEntry", b =>

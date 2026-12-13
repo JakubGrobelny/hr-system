@@ -108,6 +108,28 @@ internal static class HttpClientExtensions
     public static async Task<NotificationList> GetNotificationsAsync(this HttpClient client) =>
         (await client.GetFromJsonAsync<NotificationList>("/api/notifications"))!;
 
+    public static Task<HttpResponseMessage> PutTimeEntryAsync(
+        this HttpClient client, Guid id, Guid projectId, DateOnly date, TimeOnly start, TimeOnly end, string description = "Implementacja") =>
+        client.PutAsJsonAsync($"/api/time-tracking/entries/{id}", new
+        {
+            projectId,
+            description,
+            date,
+            startTime = start,
+            endTime = end,
+        });
+
+    /// <summary>The client must be signed in as an administrator.</summary>
+    public static Task<HttpResponseMessage> CloseSettlementPeriodAsync(this HttpClient client, int year, int month) =>
+        client.PostAsync($"/api/admin/settlement-periods/{year}/{month}/close", content: null);
+
+    /// <summary>The client must be signed in as an administrator.</summary>
+    public static async Task<SettlementPeriod[]> GetSettlementPeriodsAsync(this HttpClient client, int year) =>
+        (await client.GetFromJsonAsync<SettlementPeriod[]>($"/api/admin/settlement-periods/{year}"))!;
+
+    public static async Task<CalendarDay[]> GetCalendarDaysAsync(this HttpClient client, DateOnly from, DateOnly to) =>
+        (await client.GetFromJsonAsync<CalendarDay[]>($"/api/calendar/days?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}"))!;
+
     /// <summary>Creates an employee through the HR API; the client must be signed in as HR.</summary>
     public static async Task<EmployeeRecord> CreateEmployeeAsync(
         this HttpClient client,

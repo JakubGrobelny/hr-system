@@ -3,6 +3,7 @@ using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
+using HrSystem.Domain.SettlementPeriods;
 using HrSystem.Domain.TimeTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -36,6 +37,8 @@ public interface IAppDbContext
     DbSet<WeeklyWorkTime> WeeklyWorkTimes { get; }
 
     DbSet<Notification> Notifications { get; }
+
+    DbSet<ClosedPeriod> ClosedPeriods { get; }
 
     /// <summary>
     /// Database operations beyond the sets, e.g. an explicit transaction when one use case needs

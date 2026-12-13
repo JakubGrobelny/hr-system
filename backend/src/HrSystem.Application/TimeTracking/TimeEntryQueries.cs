@@ -16,6 +16,7 @@ internal static class TimeEntryQueries
         string ClientName,
         ProjectStatus ProjectStatus,
         bool WeekLocked,
+        bool PeriodClosed,
         string Description,
         DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt);
@@ -41,6 +42,7 @@ internal static class TimeEntryQueries
                                        && t.Status != TimesheetStatus.Rejected
                                        && t.WeekStart <= e.WorkDate
                                        && e.WorkDate <= t.WeekStart.AddDays(6)),
+                db.ClosedPeriods.Any(p => p.StartDate <= e.WorkDate && e.WorkDate <= p.EndDate),
                 e.Description,
                 e.StartedAt,
                 e.EndedAt))
@@ -65,6 +67,8 @@ internal static class TimeEntryQueries
             row.StartedAt,
             row.EndedAt,
             row.EndedAt is { } end ? (int)(end - row.StartedAt).TotalSeconds : null,
-            IsEditable: !row.WeekLocked && (row.ProjectStatus != ProjectStatus.Archived || row.EndedAt is null));
+            IsEditable: !row.WeekLocked
+                        && !row.PeriodClosed
+                        && (row.ProjectStatus != ProjectStatus.Archived || row.EndedAt is null));
     }
 }

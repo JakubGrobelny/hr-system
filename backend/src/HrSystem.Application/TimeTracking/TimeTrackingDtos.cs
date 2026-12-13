@@ -11,8 +11,8 @@ namespace HrSystem.Application.TimeTracking;
 /// <param name="EndTime">Null while the timer is running.</param>
 /// <param name="DurationSeconds">Null while the timer is running.</param>
 /// <param name="IsEditable">
-/// False for entries of an archived project and of a week whose timesheet waits for approval or
-/// has been approved.
+/// False for entries of an archived project, of a closed settlement period, and of a week whose
+/// timesheet waits for approval or has been approved.
 /// </param>
 public sealed record TimeEntryDto(
     Guid Id,

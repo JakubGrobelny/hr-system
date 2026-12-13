@@ -54,8 +54,17 @@ public sealed class TimesheetService(
             throw new DomainException("Only the current or a past week can be submitted.");
         }
 
-        // A timer started in or before the week would still add time to it when stopped.
+        // A week lying entirely in closed settlement periods is settled (also enforced by the trigger
+        // trg_timesheets_workflow). A week that only starts or ends in one can still be submitted:
+        // the entries of its closed days are locked anyway.
         var weekEnd = weekStart.AddDays(6);
+        if (await db.ClosedPeriods.AnyAsync(p => p.StartDate <= weekStart && weekStart <= p.EndDate, cancellationToken)
+            && await db.ClosedPeriods.AnyAsync(p => p.StartDate <= weekEnd && weekEnd <= p.EndDate, cancellationToken))
+        {
+            throw new DomainException("The settlement period of this week is closed.");
+        }
+
+        // A timer started in or before the week would still add time to it when stopped.
         if (await db.TimeEntries.AnyAsync(e => e.EmployeeId == me && e.EndedAt == null && e.WorkDate <= weekEnd, cancellationToken))
         {
             throw new DomainException("Stop the timer before submitting the timesheet.");

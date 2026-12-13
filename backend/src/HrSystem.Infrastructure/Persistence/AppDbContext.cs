@@ -5,6 +5,7 @@ using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
+using HrSystem.Domain.SettlementPeriods;
 using HrSystem.Domain.TimeTracking;
 using HrSystem.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -42,6 +43,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<WeeklyWorkTime> WeeklyWorkTimes => Set<WeeklyWorkTime>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<ClosedPeriod> ClosedPeriods => Set<ClosedPeriod>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

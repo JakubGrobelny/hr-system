@@ -53,7 +53,7 @@ public sealed class TimeEntryService(IAppDbContext db, ICurrentUser currentUser,
         var (start, end) = ToInstants(request);
 
         await rules.EnsureCanRegisterTimeAsync(employeeId, projectId, cancellationToken);
-        await rules.EnsureWeekNotLockedAsync(employeeId, request.Date!.Value, cancellationToken);
+        await rules.EnsureDayOpenAsync(employeeId, request.Date!.Value, cancellationToken);
         var entry = new TimeEntry(employeeId, projectId, request.Description, start, end);
         await rules.EnsureNoOverlapAsync(employeeId, start, end, exceptId: null, cancellationToken);
 
@@ -78,9 +78,9 @@ public sealed class TimeEntryService(IAppDbContext db, ICurrentUser currentUser,
 
         await rules.EnsureEditableAsync(entry, cancellationToken);
 
-        // Neither the week the entry is in nor the one it moves to may be locked.
-        await rules.EnsureWeekNotLockedAsync(employeeId, entry.WorkDate, cancellationToken);
-        await rules.EnsureWeekNotLockedAsync(employeeId, request.Date!.Value, cancellationToken);
+        // Neither the day the entry is on nor the one it moves to may be locked.
+        await rules.EnsureDayOpenAsync(employeeId, entry.WorkDate, cancellationToken);
+        await rules.EnsureDayOpenAsync(employeeId, request.Date!.Value, cancellationToken);
 
         var projectId = request.ProjectId!.Value;
         if (projectId != entry.ProjectId)
@@ -104,7 +104,7 @@ public sealed class TimeEntryService(IAppDbContext db, ICurrentUser currentUser,
         var employeeId = CurrentEmployeeId();
         var entry = await FindOwnAsync(id, employeeId, cancellationToken);
         await rules.EnsureEditableAsync(entry, cancellationToken);
-        await rules.EnsureWeekNotLockedAsync(employeeId, entry.WorkDate, cancellationToken);
+        await rules.EnsureDayOpenAsync(employeeId, entry.WorkDate, cancellationToken);
 
         db.TimeEntries.Remove(entry);
         await db.SaveChangesAsync(cancellationToken);

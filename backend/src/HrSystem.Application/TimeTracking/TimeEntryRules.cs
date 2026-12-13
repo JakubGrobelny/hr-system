@@ -10,9 +10,9 @@ namespace HrSystem.Application.TimeTracking;
 
 /// <summary>
 /// Rules shared by manual entries and the timer. They are checked here to give clear messages;
-/// the database enforces them as well (triggers trg_time_entries_project_rules and
-/// trg_time_entries_timesheet_lock, exclusion constraint ex_time_entries_no_overlap), which also
-/// covers concurrent changes.
+/// the database enforces them as well (triggers trg_time_entries_project_rules,
+/// trg_time_entries_closed_period and trg_time_entries_timesheet_lock, exclusion constraint
+/// ex_time_entries_no_overlap), which also covers concurrent changes.
 /// </summary>
 public sealed class TimeEntryRules(IAppDbContext db)
 {
@@ -52,10 +52,26 @@ public sealed class TimeEntryRules(IAppDbContext db)
     }
 
     /// <summary>
-    /// Entries of a week whose timesheet has been submitted or approved cannot be added, changed or
-    /// deleted (also enforced by the trigger trg_time_entries_timesheet_lock).
+    /// The employee's entries of the day can be added, changed or deleted: its settlement period is
+    /// open, and its week's timesheet neither waits for approval nor has been approved.
     /// </summary>
-    public async Task EnsureWeekNotLockedAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken)
+    public async Task EnsureDayOpenAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken)
+    {
+        await EnsurePeriodOpenAsync(date, cancellationToken);
+        await EnsureWeekNotLockedAsync(employeeId, date, cancellationToken);
+    }
+
+    /// <summary>Also enforced by the trigger trg_time_entries_closed_period.</summary>
+    private async Task EnsurePeriodOpenAsync(DateOnly date, CancellationToken cancellationToken)
+    {
+        if (await db.ClosedPeriods.AnyAsync(p => p.StartDate <= date && date <= p.EndDate, cancellationToken))
+        {
+            throw new DomainException($"The settlement period {date:yyyy-MM} is closed, so its time entries cannot be changed.");
+        }
+    }
+
+    /// <summary>Also enforced by the trigger trg_time_entries_timesheet_lock.</summary>
+    private async Task EnsureWeekNotLockedAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken)
     {
         var weekStart = BusinessTime.StartOfWeek(date);
         var status = await db.Timesheets

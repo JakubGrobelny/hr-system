@@ -1,4 +1,6 @@
 using HrSystem.Application.Approvals;
+using HrSystem.Application.Calendar;
+using HrSystem.Application.SettlementPeriods;
 using HrSystem.Application.Employees;
 using HrSystem.Application.Notifications;
 using HrSystem.Application.Organization;
@@ -29,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<Approvers>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<NotificationService>();
+        services.AddScoped<CalendarService>();
+        services.AddScoped<SettlementPeriodService>();
 
         return services;
     }

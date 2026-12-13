@@ -6,6 +6,7 @@ WORKDIR /src
 # Restore first, so the dependency layer is cached between source changes.
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/HrSystem.Domain/HrSystem.Domain.csproj src/HrSystem.Domain/
+COPY src/HrSystem.LaborLaw/HrSystem.LaborLaw.fsproj src/HrSystem.LaborLaw/
 COPY src/HrSystem.Application/HrSystem.Application.csproj src/HrSystem.Application/
 COPY src/HrSystem.Infrastructure/HrSystem.Infrastructure.csproj src/HrSystem.Infrastructure/
 COPY src/HrSystem.Api/HrSystem.Api.csproj src/HrSystem.Api/

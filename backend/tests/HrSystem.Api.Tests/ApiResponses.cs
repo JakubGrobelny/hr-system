@@ -86,6 +86,24 @@ internal sealed record NotificationList(Notification[] Items, int UnreadCount);
 
 internal sealed record ApprovalSummary(bool IsApprover, int PendingTimesheets);
 
+internal sealed record Holiday(DateOnly Date, string Name);
+
+internal sealed record SettlementPeriod(
+    int Year,
+    int Month,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int WorkingDays,
+    int NormHours,
+    Holiday[] Holidays,
+    DateTimeOffset? ClosedAt,
+    Ref? ClosedBy,
+    int PendingTimesheets,
+    int RunningTimers,
+    bool CanClose);
+
+internal sealed record CalendarDay(DateOnly Date, bool IsWorkingDay, string? Holiday, bool IsPeriodClosed);
+
 internal sealed record UserSummary(Guid Id, string Email, Guid EmployeeId, string FullName, string[] Roles, bool IsLockedOut);
 
 internal sealed record Problem(string? Title, int? Status, string? Detail);

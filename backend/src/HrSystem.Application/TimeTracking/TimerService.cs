@@ -32,7 +32,7 @@ public sealed class TimerService(IAppDbContext db, ICurrentUser currentUser, Tim
         await rules.EnsureCanRegisterTimeAsync(employeeId, projectId, cancellationToken);
 
         var now = Now();
-        await rules.EnsureWeekNotLockedAsync(employeeId, BusinessTime.ToBusinessDateTime(now).Date, cancellationToken);
+        await rules.EnsureDayOpenAsync(employeeId, BusinessTime.ToBusinessDateTime(now).Date, cancellationToken);
         Guid timerId;
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
