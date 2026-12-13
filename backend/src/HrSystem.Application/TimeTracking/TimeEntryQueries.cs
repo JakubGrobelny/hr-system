@@ -1,3 +1,4 @@
+using HrSystem.Application.Abstractions;
 using HrSystem.Application.Common;
 using HrSystem.Domain.Projects;
 using HrSystem.Domain.TimeTracking;
@@ -14,6 +15,7 @@ internal static class TimeEntryQueries
         Guid ClientId,
         string ClientName,
         ProjectStatus ProjectStatus,
+        bool WeekLocked,
         string Description,
         DateTimeOffset StartedAt,
         DateTimeOffset? EndedAt);
@@ -22,7 +24,8 @@ internal static class TimeEntryQueries
     /// Loads the entries as DTOs, ordered by start. Local dates and times are computed here rather
     /// than in SQL, with the same time zone rules as everywhere else in the application.
     /// </summary>
-    public static async Task<List<TimeEntryDto>> ToDtosAsync(this IQueryable<TimeEntry> entries, CancellationToken cancellationToken)
+    public static async Task<List<TimeEntryDto>> ToDtosAsync(
+        this IQueryable<TimeEntry> entries, IAppDbContext db, CancellationToken cancellationToken)
     {
         var rows = await entries
             .OrderBy(e => e.StartedAt)
@@ -33,6 +36,11 @@ internal static class TimeEntryQueries
                 e.Project.ClientId,
                 e.Project.Client!.Name,
                 e.Project.Status,
+                // The week's timesheet waits for approval or has been approved.
+                db.Timesheets.Any(t => t.EmployeeId == e.EmployeeId
+                                       && t.Status != TimesheetStatus.Rejected
+                                       && t.WeekStart <= e.WorkDate
+                                       && e.WorkDate <= t.WeekStart.AddDays(6)),
                 e.Description,
                 e.StartedAt,
                 e.EndedAt))
@@ -57,6 +65,6 @@ internal static class TimeEntryQueries
             row.StartedAt,
             row.EndedAt,
             row.EndedAt is { } end ? (int)(end - row.StartedAt).TotalSeconds : null,
-            IsEditable: row.ProjectStatus != ProjectStatus.Archived || row.EndedAt is null);
+            IsEditable: !row.WeekLocked && (row.ProjectStatus != ProjectStatus.Archived || row.EndedAt is null));
     }
 }

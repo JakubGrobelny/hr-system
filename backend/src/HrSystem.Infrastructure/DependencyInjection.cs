@@ -1,6 +1,8 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.Users;
+using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Projects;
+using HrSystem.Domain.TimeTracking;
 using HrSystem.Infrastructure.Identity;
 using HrSystem.Infrastructure.Persistence;
 using HrSystem.Infrastructure.Persistence.Seeding;
@@ -34,6 +36,8 @@ public static class DependencyInjection
                 {
                     // C# enums stored as PostgreSQL enum types (labels in snake_case, e.g. 'active').
                     npgsql.MapEnum<ProjectStatus>("project_status");
+                    npgsql.MapEnum<TimesheetStatus>("timesheet_status");
+                    npgsql.MapEnum<NotificationType>("notification_type");
                 })
                 .UseSnakeCaseNamingConvention();
         });
@@ -54,6 +58,7 @@ public static class DependencyInjection
             .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
 
         services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
         services.AddScoped<DatabaseInitializer>();

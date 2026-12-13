@@ -43,6 +43,9 @@ public static class BusinessTime
         return new DateTimeOffset(local, offset).ToUniversalTime();
     }
 
+    /// <summary>Monday of the week the date falls in; weeks run Monday to Sunday.</summary>
+    public static DateOnly StartOfWeek(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
     /// <summary>The instant at which the given business day starts (local midnight).</summary>
     public static DateTimeOffset StartOfBusinessDay(DateOnly date) => AtBusinessTime(date, TimeOnly.MinValue);
 

@@ -10,8 +10,9 @@ namespace HrSystem.Application.TimeTracking;
 
 /// <summary>
 /// Rules shared by manual entries and the timer. They are checked here to give clear messages;
-/// the database enforces them as well (trigger trg_time_entries_project_rules, exclusion
-/// constraint ex_time_entries_no_overlap), which also covers concurrent changes.
+/// the database enforces them as well (triggers trg_time_entries_project_rules and
+/// trg_time_entries_timesheet_lock, exclusion constraint ex_time_entries_no_overlap), which also
+/// covers concurrent changes.
 /// </summary>
 public sealed class TimeEntryRules(IAppDbContext db)
 {
@@ -47,6 +48,29 @@ public sealed class TimeEntryRules(IAppDbContext db)
         if (status == ProjectStatus.Archived && !entry.IsRunning)
         {
             throw new DomainException("Time entries of an archived project cannot be changed.");
+        }
+    }
+
+    /// <summary>
+    /// Entries of a week whose timesheet has been submitted or approved cannot be added, changed or
+    /// deleted (also enforced by the trigger trg_time_entries_timesheet_lock).
+    /// </summary>
+    public async Task EnsureWeekNotLockedAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken)
+    {
+        var weekStart = BusinessTime.StartOfWeek(date);
+        var status = await db.Timesheets
+            .Where(t => t.EmployeeId == employeeId && t.WeekStart == weekStart)
+            .Select(t => (TimesheetStatus?)t.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        switch (status)
+        {
+            case TimesheetStatus.Submitted:
+                throw new DomainException(
+                    $"The timesheet of the week starting {weekStart:yyyy-MM-dd} waits for approval, so its entries cannot be changed.");
+            case TimesheetStatus.Approved:
+                throw new DomainException(
+                    $"The timesheet of the week starting {weekStart:yyyy-MM-dd} has been approved, so its entries cannot be changed.");
         }
     }
 

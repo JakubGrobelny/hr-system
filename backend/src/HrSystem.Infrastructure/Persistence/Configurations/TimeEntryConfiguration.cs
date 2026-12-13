@@ -8,7 +8,8 @@ namespace HrSystem.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Besides what is configured here, the AddTimeTracking migration adds rules EF Core cannot express:
 /// the exclusion constraint <c>ex_time_entries_no_overlap</c> and the trigger
-/// <c>trg_time_entries_project_rules</c>.
+/// <c>trg_time_entries_project_rules</c>. AddTimesheets adds the trigger
+/// <c>trg_time_entries_timesheet_lock</c> and the view <c>weekly_work_time</c>.
 /// </summary>
 internal sealed class TimeEntryConfiguration : IEntityTypeConfiguration<TimeEntry>
 {

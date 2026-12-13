@@ -1,6 +1,8 @@
 using HrSystem.Application.Abstractions;
+using HrSystem.Application.TimeTracking;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
+using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
 using HrSystem.Domain.TimeTracking;
@@ -32,6 +34,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
+
+    public DbSet<Timesheet> Timesheets => Set<Timesheet>();
+
+    public DbSet<TimesheetHistoryEntry> TimesheetHistory => Set<TimesheetHistoryEntry>();
+
+    public DbSet<WeeklyWorkTime> WeeklyWorkTimes => Set<WeeklyWorkTime>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

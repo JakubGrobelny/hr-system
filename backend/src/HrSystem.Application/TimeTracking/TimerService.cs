@@ -19,7 +19,7 @@ public sealed class TimerService(IAppDbContext db, ICurrentUser currentUser, Tim
         var timers = await db.TimeEntries
             .AsNoTracking()
             .Where(e => e.EmployeeId == employeeId && e.EndedAt == null)
-            .ToDtosAsync(cancellationToken);
+            .ToDtosAsync(db, cancellationToken);
 
         return timers.SingleOrDefault();
     }
@@ -32,6 +32,7 @@ public sealed class TimerService(IAppDbContext db, ICurrentUser currentUser, Tim
         await rules.EnsureCanRegisterTimeAsync(employeeId, projectId, cancellationToken);
 
         var now = Now();
+        await rules.EnsureWeekNotLockedAsync(employeeId, BusinessTime.ToBusinessDateTime(now).Date, cancellationToken);
         Guid timerId;
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
@@ -84,7 +85,7 @@ public sealed class TimerService(IAppDbContext db, ICurrentUser currentUser, Tim
         return await db.TimeEntries
             .AsNoTracking()
             .Where(e => savedIds.Contains(e.Id))
-            .ToDtosAsync(cancellationToken);
+            .ToDtosAsync(db, cancellationToken);
     }
 
     /// <summary>

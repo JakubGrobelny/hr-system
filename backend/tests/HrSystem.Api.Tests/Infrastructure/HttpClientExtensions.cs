@@ -90,6 +90,24 @@ internal static class HttpClientExtensions
     public static Task<HttpResponseMessage> StartTimerAsync(this HttpClient client, Guid projectId, string description = "Spotkanie") =>
         client.PostAsJsonAsync("/api/time-tracking/timer/start", new { projectId, description });
 
+    public static Task<HttpResponseMessage> SubmitTimesheetAsync(this HttpClient client, DateOnly weekStart) =>
+        client.PostAsync($"/api/timesheets/week/{weekStart:yyyy-MM-dd}/submit", content: null);
+
+    public static async Task<Timesheet> GetTimesheetWeekAsync(this HttpClient client, DateOnly weekStart) =>
+        (await client.GetFromJsonAsync<Timesheet>($"/api/timesheets/week/{weekStart:yyyy-MM-dd}"))!;
+
+    public static async Task<TimesheetSummary[]> GetPendingTimesheetsAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<TimesheetSummary[]>("/api/timesheets/pending"))!;
+
+    public static Task<HttpResponseMessage> ApproveTimesheetAsync(this HttpClient client, Guid id) =>
+        client.PostAsync($"/api/timesheets/{id}/approve", content: null);
+
+    public static Task<HttpResponseMessage> RejectTimesheetAsync(this HttpClient client, Guid id, string? comment) =>
+        client.PostAsJsonAsync($"/api/timesheets/{id}/reject", new { comment });
+
+    public static async Task<NotificationList> GetNotificationsAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<NotificationList>("/api/notifications"))!;
+
     /// <summary>Creates an employee through the HR API; the client must be signed in as HR.</summary>
     public static async Task<EmployeeRecord> CreateEmployeeAsync(
         this HttpClient client,

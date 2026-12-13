@@ -1,4 +1,6 @@
+using HrSystem.Application.Approvals;
 using HrSystem.Application.Employees;
+using HrSystem.Application.Notifications;
 using HrSystem.Application.Organization;
 using HrSystem.Application.Projects;
 using HrSystem.Application.TimeTracking;
@@ -23,6 +25,10 @@ public static class DependencyInjection
         services.AddScoped<TimeEntryRules>();
         services.AddScoped<TimeEntryService>();
         services.AddScoped<TimerService>();
+        services.AddScoped<TimesheetService>();
+        services.AddScoped<Approvers>();
+        services.AddScoped<ApprovalService>();
+        services.AddScoped<NotificationService>();
 
         return services;
     }

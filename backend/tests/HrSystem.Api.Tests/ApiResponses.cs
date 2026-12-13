@@ -60,6 +60,32 @@ internal sealed record TimeEntry(
     bool IsEditable,
     bool IsRunning);
 
+internal sealed record TimesheetHistory(string Status, DateTimeOffset ChangedAt, Ref ChangedBy, string? Comment);
+
+internal sealed record Timesheet(
+    Guid? Id,
+    Ref Employee,
+    DateOnly WeekStart,
+    string? Status,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? DecidedAt,
+    Ref? DecidedBy,
+    string? DecisionComment,
+    long TotalSeconds,
+    TimesheetHistory[] History);
+
+internal sealed record TimesheetSummary(Guid Id, Ref Employee, DateOnly WeekStart, string Status, DateTimeOffset SubmittedAt, long TotalSeconds);
+
+internal sealed record TimesheetDetail(Timesheet Timesheet, TimeEntry[] Entries, bool CanDecide);
+
+internal sealed record NotificationTimesheet(Guid Id, DateOnly WeekStart, Ref Employee);
+
+internal sealed record Notification(Guid Id, string Type, DateTimeOffset CreatedAt, bool IsRead, Ref Actor, NotificationTimesheet? Timesheet);
+
+internal sealed record NotificationList(Notification[] Items, int UnreadCount);
+
+internal sealed record ApprovalSummary(bool IsApprover, int PendingTimesheets);
+
 internal sealed record UserSummary(Guid Id, string Email, Guid EmployeeId, string FullName, string[] Roles, bool IsLockedOut);
 
 internal sealed record Problem(string? Title, int? Status, string? Detail);

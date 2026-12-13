@@ -1,4 +1,6 @@
+using HrSystem.Application.TimeTracking;
 using HrSystem.Domain.Employees;
+using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
 using HrSystem.Domain.TimeTracking;
@@ -24,6 +26,16 @@ public interface IAppDbContext
     DbSet<Project> Projects { get; }
 
     DbSet<TimeEntry> TimeEntries { get; }
+
+    DbSet<Timesheet> Timesheets { get; }
+
+    /// <summary>Written by the database; read-only for the application.</summary>
+    DbSet<TimesheetHistoryEntry> TimesheetHistory { get; }
+
+    /// <summary>The view <c>weekly_work_time</c>.</summary>
+    DbSet<WeeklyWorkTime> WeeklyWorkTimes { get; }
+
+    DbSet<Notification> Notifications { get; }
 
     /// <summary>
     /// Database operations beyond the sets, e.g. an explicit transaction when one use case needs

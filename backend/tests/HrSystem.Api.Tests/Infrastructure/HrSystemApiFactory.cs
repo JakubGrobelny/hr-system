@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using DomainEmployee = HrSystem.Domain.Employees.Employee;
@@ -74,6 +75,15 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
         Assert.True((await userManager.AddToRolesAsync(user, roles)).Succeeded);
         return email;
     }
+
+    /// <summary>Makes <paramref name="managerId"/> the employee's direct manager (null: no manager).</summary>
+    public Task SetManagerAsync(Guid employeeId, Guid? managerId) =>
+        ExecuteDbContextAsync(async db =>
+        {
+            var employee = await db.Employees.SingleAsync(e => e.Id == employeeId);
+            employee.ReportTo(managerId);
+            await db.SaveChangesAsync();
+        });
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
