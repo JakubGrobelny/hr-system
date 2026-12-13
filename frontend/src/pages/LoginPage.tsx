@@ -6,11 +6,20 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 import { getErrorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 
+/** Navigation state of the login page. */
+export interface LoginLocationState {
+  /** Page to return to after signing in; set when a page required a session. */
+  from?: string
+  /** Set by the sign-out action. */
+  signedOut?: boolean
+}
+
 export function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/'
+  const state = location.state as LoginLocationState | null
+  const redirectTo = state?.from ?? '/'
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -21,7 +30,10 @@ export function LoginPage() {
     onSuccess: () => navigate(redirectTo, { replace: true }),
   })
 
-  if (user) {
+  // A signed-in user has nothing to do here. Right after signing out, though, the router gets here
+  // a moment before the signed-out state does (query observers are notified on a timer), so the
+  // previous user may still be set for a render.
+  if (user && !state?.signedOut) {
     return <Navigate to={redirectTo} replace />
   }
 

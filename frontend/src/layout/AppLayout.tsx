@@ -1,9 +1,12 @@
 import { AppShell, Avatar, Burger, Group, Menu, NavLink, ScrollArea, Text, Title, UnstyledButton } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
+import { notifications } from '@mantine/notifications'
 import { IconChevronDown, IconLogout } from '@tabler/icons-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { getErrorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
+import type { LoginLocationState } from '../pages/LoginPage'
 import { visibleNavigation } from './navigation'
 
 export function AppLayout() {
@@ -19,8 +22,14 @@ export function AppLayout() {
     path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)
 
   const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
+    try {
+      await logout()
+    } catch (error) {
+      // The tab is signed out anyway; only the server may still keep the session.
+      notifications.show({ color: 'red', title: 'Wylogowanie nie powiodło się', message: getErrorMessage(error) })
+    }
+    // No `from`: whoever signs in next starts on the dashboard, not on this user's last page.
+    navigate('/login', { replace: true, state: { signedOut: true } satisfies LoginLocationState })
   }
 
   return (

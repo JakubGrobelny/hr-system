@@ -3,6 +3,7 @@ import { useCallback, useMemo, type ReactNode } from 'react'
 import { authApi, authKeys, type LoginRequest } from './authApi'
 import { AuthContext, type AuthContextValue } from './AuthContext'
 import { hasAnyRole, type Role } from './roles'
+import { endSession, startSession } from './session'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -15,7 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (request: LoginRequest) => {
       const signedIn = await authApi.login(request)
-      queryClient.setQueryData(authKeys.me, signedIn)
+      startSession(queryClient, signedIn)
       return signedIn
     },
     [queryClient],
@@ -25,9 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout()
     } finally {
-      // Drop all cached data of the previous user.
-      queryClient.clear()
-      queryClient.setQueryData(authKeys.me, null)
+      endSession(queryClient)
     }
   }, [queryClient])
 
