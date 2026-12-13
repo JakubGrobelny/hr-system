@@ -9,7 +9,12 @@ export interface ApprovalSummary {
    */
   isApprover: boolean
   pendingTimesheets: number
+  pendingAbsenceRequests: number
 }
+
+/** Everything waiting for the user's decision, e.g. for the menu badge. */
+export const pendingTotal = (summary: ApprovalSummary | undefined) =>
+  (summary?.pendingTimesheets ?? 0) + (summary?.pendingAbsenceRequests ?? 0)
 
 export const approvalKeys = {
   all: ['approvals'] as const,

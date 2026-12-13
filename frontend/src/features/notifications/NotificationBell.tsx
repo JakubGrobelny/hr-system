@@ -11,12 +11,23 @@ import {
   ThemeIcon,
   UnstyledButton,
 } from '@mantine/core'
-import { IconBell, IconCircleCheck, IconCircleX, IconClockHour4, type TablerIcon } from '@tabler/icons-react'
+import {
+  IconArrowBackUp,
+  IconBeach,
+  IconBell,
+  IconCalendarCheck,
+  IconCalendarX,
+  IconCircleCheck,
+  IconCircleX,
+  IconClockHour4,
+  type TablerIcon,
+} from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { absenceKeys } from '../absences/api'
 import { approvalKeys } from '../approvals/api'
 import { timeTrackingKeys } from '../timeTracking/api'
 import { notificationKeys, notificationsApi, type AppNotification, type NotificationType } from './api'
@@ -26,6 +37,10 @@ const typeStyles: Record<NotificationType, { icon: TablerIcon; color: string }> 
   TimesheetSubmitted: { icon: IconClockHour4, color: 'blue' },
   TimesheetApproved: { icon: IconCircleCheck, color: 'green' },
   TimesheetRejected: { icon: IconCircleX, color: 'red' },
+  AbsenceRequested: { icon: IconBeach, color: 'blue' },
+  AbsenceApproved: { icon: IconCalendarCheck, color: 'green' },
+  AbsenceRejected: { icon: IconCalendarX, color: 'red' },
+  AbsenceCancelled: { icon: IconArrowBackUp, color: 'gray' },
 }
 
 /** The bell in the header: unread count and the newest notifications, which lead to their records. */
@@ -50,6 +65,7 @@ export function NotificationBell() {
     if (newestId === undefined) return
     if (seenNewestId.current !== undefined && seenNewestId.current !== newestId) {
       void queryClient.invalidateQueries({ queryKey: timeTrackingKeys.all })
+      void queryClient.invalidateQueries({ queryKey: absenceKeys.all })
       void queryClient.invalidateQueries({ queryKey: approvalKeys.all })
     }
     seenNewestId.current = newestId

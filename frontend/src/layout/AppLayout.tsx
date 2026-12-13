@@ -18,7 +18,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { getErrorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
-import { useApprovalSummary } from '../features/approvals/api'
+import { pendingTotal, useApprovalSummary } from '../features/approvals/api'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import type { LoginLocationState } from '../pages/LoginPage'
 import { visibleNavigation, type ModuleKey } from './navigation'
@@ -34,7 +34,7 @@ export function AppLayout() {
 
   const sections = visibleNavigation({ roles: user.roles, isApprover: approvals.data?.isApprover ?? false })
   /** Counts of things waiting for the user, shown next to the menu items. */
-  const counts: Partial<Record<ModuleKey, number>> = { approvals: approvals.data?.pendingTimesheets }
+  const counts: Partial<Record<ModuleKey, number>> = { approvals: pendingTotal(approvals.data) }
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)
 

@@ -25,13 +25,11 @@ export interface SettlementPeriod {
   pendingTimesheets: number
   /** Timers started in the month or earlier that still run; they block closing. */
   runningTimers: number
+  /** Absence requests overlapping the month that wait for a decision; they block closing. */
+  pendingAbsenceRequests: number
   /** The month has ended, is open and nothing blocks closing it. */
   canClose: boolean
 }
-
-/** The years the server supports. */
-export const firstYear = 1990
-export const lastYear = 2100
 
 export const settlementPeriodKeys = {
   all: ['settlementPeriods'] as const,

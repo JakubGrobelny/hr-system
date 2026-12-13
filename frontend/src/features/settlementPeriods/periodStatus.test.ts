@@ -17,11 +17,12 @@ describe('periodState', () => {
 })
 
 describe('closeBlockers', () => {
-  it('lists pending timesheets and running timers', () => {
-    expect(closeBlockers({ pendingTimesheets: 0, runningTimers: 0 })).toEqual([])
-    expect(closeBlockers({ pendingTimesheets: 2, runningTimers: 1 })).toEqual([
+  it('lists pending timesheets, running timers and pending absence requests', () => {
+    expect(closeBlockers({ pendingTimesheets: 0, runningTimers: 0, pendingAbsenceRequests: 0 })).toEqual([])
+    expect(closeBlockers({ pendingTimesheets: 2, runningTimers: 1, pendingAbsenceRequests: 3 })).toEqual([
       'Timesheety czekające na decyzję: 2',
       'Uruchomione timery: 1',
+      'Wnioski o nieobecność czekające na decyzję: 3',
     ])
   })
 })

@@ -1,13 +1,15 @@
 import { Alert, Button, Card, Stack, Table, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { formatTimestamp } from '../../format'
+import { formatDateRange, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { absenceTypeLabels } from '../absences/absenceTypes'
+import { absenceKeys, absencesApi } from '../absences/api'
 import { EmployeeLink } from '../organization/EmployeeTable'
 import { timeTrackingApi, timeTrackingKeys } from '../timeTracking/api'
 import { formatDuration, formatWeekRange } from '../timeTracking/week'
 import { useApprovalSummary } from './api'
-import { timesheetApprovalPath } from './paths'
+import { absenceApprovalPath, timesheetApprovalPath } from './paths'
 
 /** Requests waiting for the signed-in user's decision. */
 export function ApprovalsPage() {
@@ -17,6 +19,11 @@ export function ApprovalsPage() {
     queryFn: timeTrackingApi.getPendingTimesheets,
     refetchInterval: 60_000,
   })
+  const pendingAbsences = useQuery({
+    queryKey: absenceKeys.pending,
+    queryFn: absencesApi.getPending,
+    refetchInterval: 60_000,
+  })
 
   return (
     <Stack>
@@ -24,6 +31,7 @@ export function ApprovalsPage() {
         <Title order={2}>Do zatwierdzenia</Title>
         <Text c="dimmed" size="sm">
           Decyzje należą do bezpośredniego przełożonego pracownika. Wnioski osób bez przełożonego rozpatruje dział HR.
+          Pozostały urlop uwzględnia już dni z wniosku.
         </Text>
       </div>
 
@@ -66,6 +74,58 @@ export function ApprovalsPage() {
                         <Table.Td>{formatTimestamp(timesheet.submittedAt)}</Table.Td>
                         <Table.Td ta="right">
                           <Button component={Link} to={timesheetApprovalPath(timesheet.id)} variant="light" size="xs">
+                            Sprawdź
+                          </Button>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )
+          }
+        </QueryState>
+      </Card>
+
+      <Card withBorder radius="md" p={0}>
+        <Title order={4} p="md">
+          Wnioski o nieobecność
+        </Title>
+        <QueryState query={pendingAbsences}>
+          {(requests) =>
+            requests.length === 0 ? (
+              <Text c="dimmed" size="sm" px="md" pb="md">
+                Brak wniosków o nieobecność oczekujących na decyzję.
+              </Text>
+            ) : (
+              <Table.ScrollContainer minWidth={760}>
+                <Table verticalSpacing="sm" highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Pracownik</Table.Th>
+                      <Table.Th>Rodzaj</Table.Th>
+                      <Table.Th>Termin</Table.Th>
+                      <Table.Th ta="right">Dni robocze</Table.Th>
+                      <Table.Th ta="right">Pozostały urlop</Table.Th>
+                      <Table.Th>Złożono</Table.Th>
+                      <Table.Th />
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {requests.map((request) => (
+                      <Table.Tr key={request.id}>
+                        <Table.Td>
+                          <EmployeeLink employee={request.employee} />
+                        </Table.Td>
+                        <Table.Td>{absenceTypeLabels[request.type]}</Table.Td>
+                        <Table.Td>{formatDateRange(request.startDate, request.endDate)}</Table.Td>
+                        <Table.Td ta="right">{request.workingDays}</Table.Td>
+                        <Table.Td ta="right" c={(request.remainingDays ?? 0) < 0 ? 'red' : undefined}>
+                          {request.remainingDays ?? '—'}
+                        </Table.Td>
+                        <Table.Td>{formatTimestamp(request.createdAt)}</Table.Td>
+                        <Table.Td ta="right">
+                          <Button component={Link} to={absenceApprovalPath(request.id)} variant="light" size="xs">
                             Sprawdź
                           </Button>
                         </Table.Td>

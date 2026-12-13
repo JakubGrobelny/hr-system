@@ -1,4 +1,7 @@
-import { timesheetApprovalPath } from '../approvals/paths'
+import { formatDateRange } from '../../format'
+import { absenceTypeLabels } from '../absences/absenceTypes'
+import { absencesPath } from '../absences/paths'
+import { absenceApprovalPath, timesheetApprovalPath } from '../approvals/paths'
 import { weekPath } from '../timeTracking/paths'
 import { formatWeekRange } from '../timeTracking/week'
 import type { AppNotification } from './api'
@@ -10,30 +13,56 @@ export interface NotificationView {
   link: string
 }
 
+const fallback = (notification: AppNotification): NotificationView => ({
+  title: 'Powiadomienie',
+  message: notification.actor.name,
+  link: '/',
+})
+
 /** The text and link of a notification; the server sends only its type and the record it is about. */
 export function describeNotification(notification: AppNotification): NotificationView {
-  const { type, actor, timesheet } = notification
-  if (!timesheet) return { title: 'Powiadomienie', message: actor.name, link: '/' }
+  const { type, actor, timesheet, absenceRequest } = notification
 
-  const week = `Tydzień ${formatWeekRange(timesheet.weekStart)}`
   switch (type) {
     case 'TimesheetSubmitted':
-      return {
-        title: 'Timesheet do zatwierdzenia',
-        message: `${actor.name} · ${week}`,
-        link: timesheetApprovalPath(timesheet.id),
-      }
     case 'TimesheetApproved':
+    case 'TimesheetRejected': {
+      if (!timesheet) return fallback(notification)
+      const week = `Tydzień ${formatWeekRange(timesheet.weekStart)}`
+      if (type === 'TimesheetSubmitted') {
+        return {
+          title: 'Timesheet do zatwierdzenia',
+          message: `${actor.name} · ${week}`,
+          link: timesheetApprovalPath(timesheet.id),
+        }
+      }
       return {
-        title: 'Timesheet zatwierdzony',
+        title: type === 'TimesheetApproved' ? 'Timesheet zatwierdzony' : 'Timesheet odrzucony – wymaga poprawek',
         message: `${week} · ${actor.name}`,
         link: weekPath(timesheet.weekStart),
       }
-    case 'TimesheetRejected':
-      return {
-        title: 'Timesheet odrzucony – wymaga poprawek',
-        message: `${week} · ${actor.name}`,
-        link: weekPath(timesheet.weekStart),
+    }
+
+    case 'AbsenceRequested':
+    case 'AbsenceCancelled':
+    case 'AbsenceApproved':
+    case 'AbsenceRejected': {
+      if (!absenceRequest) return fallback(notification)
+      const { type: absenceType, startDate, endDate } = absenceRequest
+      const absence = `${absenceTypeLabels[absenceType]} ${formatDateRange(startDate, endDate)}`
+      // The approver hears about requests of their people, the employee about decisions on their own.
+      if (type === 'AbsenceRequested' || type === 'AbsenceCancelled') {
+        return {
+          title: type === 'AbsenceRequested' ? 'Wniosek o nieobecność do rozpatrzenia' : 'Nieobecność wycofana',
+          message: `${actor.name} · ${absence}`,
+          link: absenceApprovalPath(absenceRequest.id),
+        }
       }
+      return {
+        title: type === 'AbsenceApproved' ? 'Wniosek o nieobecność zatwierdzony' : 'Wniosek o nieobecność odrzucony',
+        message: `${absence} · ${actor.name}`,
+        link: absencesPath(Number(startDate.slice(0, 4))),
+      }
+    }
   }
 }

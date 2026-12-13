@@ -8,6 +8,21 @@ export function formatDate(isoDate: string | null | undefined): string {
   return `${day}.${month}.${year}`
 }
 
+/**
+ * Formats a period of ISO dates (both inclusive) compactly, without repeating the year or month
+ * the two days share: "7–13.12.2026", "30.11–6.12.2026", "28.12.2026–3.01.2027"; a single day as
+ * "7.12.2026".
+ */
+export function formatDateRange(start: string, end: string): string {
+  const [startYear, startMonth, startDay] = start.split('-')
+  const [endYear, endMonth, endDay] = end.split('-')
+  const last = `${Number(endDay)}.${endMonth}.${endYear}`
+  if (start === end) return last
+  if (startYear !== endYear) return `${Number(startDay)}.${startMonth}.${startYear}–${last}`
+  if (startMonth !== endMonth) return `${Number(startDay)}.${startMonth}–${last}`
+  return `${Number(startDay)}–${last}`
+}
+
 const dateInBusinessTimeZone = new Intl.DateTimeFormat('pl-PL', {
   day: '2-digit',
   month: '2-digit',

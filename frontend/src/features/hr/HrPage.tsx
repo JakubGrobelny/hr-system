@@ -1,10 +1,11 @@
 import { Stack, Tabs, Title } from '@mantine/core'
-import { IconBriefcase, IconUsers, IconUsersGroup } from '@tabler/icons-react'
+import { IconBeach, IconBriefcase, IconUsers, IconUsersGroup } from '@tabler/icons-react'
 import { EmployeesPanel } from './EmployeesPanel'
+import { LeavePanel } from './LeavePanel'
 import { PositionsPanel } from './PositionsPanel'
 import { TeamsPanel } from './TeamsPanel'
 
-/** HR data: employee records, teams and positions. Employment history and salaries come later. */
+/** HR data: employee records, teams, positions and leave. Employment history and salaries come later. */
 export function HrPage() {
   return (
     <Stack>
@@ -20,6 +21,9 @@ export function HrPage() {
           <Tabs.Tab value="positions" leftSection={<IconBriefcase size={16} />}>
             Stanowiska
           </Tabs.Tab>
+          <Tabs.Tab value="leave" leftSection={<IconBeach size={16} />}>
+            Urlopy
+          </Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="employees" pt="md">
@@ -30,6 +34,9 @@ export function HrPage() {
         </Tabs.Panel>
         <Tabs.Panel value="positions" pt="md">
           <PositionsPanel />
+        </Tabs.Panel>
+        <Tabs.Panel value="leave" pt="md">
+          <LeavePanel />
         </Tabs.Panel>
       </Tabs>
     </Stack>

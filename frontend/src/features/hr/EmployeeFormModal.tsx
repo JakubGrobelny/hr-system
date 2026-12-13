@@ -1,11 +1,11 @@
-import { Alert, Button, Group, Modal, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Modal, NumberInput, Select, SimpleGrid, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useQuery } from '@tanstack/react-query'
 import { getErrorMessage } from '../../api/client'
 import { todayIsoDate } from '../../format'
 import { fullName } from '../employees/api'
 import { organizationApi, organizationKeys } from '../organization/api'
-import { hrApi, type EmployeeRecord, type UpdateEmployeeRequest } from './api'
+import { hrApi, maxPriorSeniorityMonths, type EmployeeRecord, type UpdateEmployeeRequest } from './api'
 import { useHrMutation } from './useHrMutation'
 
 interface EmployeeFormModalProps {
@@ -35,6 +35,8 @@ interface FormValues {
   teamId: string | null
   positionId: string | null
   managerId: string | null
+  priorSeniorityMonths: number | string
+  isFirstJob: boolean
 }
 
 function EmployeeForm({
@@ -61,8 +63,14 @@ function EmployeeForm({
       teamId: employee?.team?.id ?? null,
       positionId: employee?.position?.id ?? null,
       managerId: employee?.manager?.id ?? null,
+      priorSeniorityMonths: employee?.priorSeniorityMonths ?? 0,
+      isFirstJob: employee?.isFirstJob ?? false,
     },
     validate: {
+      priorSeniorityMonths: (value) =>
+        Number.isInteger(value) && Number(value) >= 0 && Number(value) <= maxPriorSeniorityMonths
+          ? null
+          : `Podaj liczbę miesięcy od 0 do ${maxPriorSeniorityMonths}`,
       firstName: (value) => (value.trim() ? null : 'Podaj imię'),
       lastName: (value) => (value.trim() ? null : 'Podaj nazwisko'),
       email: (value) => (!isNew || /^\S+@\S+\.\S+$/.test(value.trim()) ? null : 'Podaj poprawny adres e-mail'),
@@ -82,6 +90,8 @@ function EmployeeForm({
         teamId: values.teamId,
         positionId: values.positionId,
         managerId: values.managerId,
+        priorSeniorityMonths: Number(values.priorSeniorityMonths),
+        isFirstJob: values.isFirstJob,
       }
       return employee
         ? hrApi.updateEmployee(employee.id, request)
@@ -150,6 +160,23 @@ function EmployeeForm({
           clearable
           {...form.getInputProps('managerId')}
         />
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <NumberInput
+            label="Wcześniejszy staż pracy (miesiące)"
+            description="Okresy pracy przed zatrudnieniem i nauki wliczane do stażu (art. 155 KP). Od 10 lat stażu urlop wynosi 26 dni."
+            min={0}
+            max={maxPriorSeniorityMonths}
+            allowDecimal={false}
+            allowNegative={false}
+            {...form.getInputProps('priorSeniorityMonths')}
+          />
+          <Checkbox
+            label="Pierwsza praca"
+            description="W roku podjęcia pierwszej pracy urlop nabywa się z upływem każdego miesiąca (art. 153 KP)."
+            mt={{ sm: 'xl' }}
+            {...form.getInputProps('isFirstJob', { type: 'checkbox' })}
+          />
+        </SimpleGrid>
 
         <Group justify="flex-end" mt="sm">
           <Button variant="default" onClick={onDone}>

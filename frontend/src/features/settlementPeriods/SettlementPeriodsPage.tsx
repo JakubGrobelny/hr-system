@@ -1,16 +1,18 @@
-import { ActionIcon, Badge, Button, Card, Group, Stack, Table, Text, Title } from '@mantine/core'
-import { IconChevronLeft, IconChevronRight, IconLock } from '@tabler/icons-react'
+import { Badge, Button, Card, Group, Stack, Table, Text, Title } from '@mantine/core'
+import { IconLock } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { useNotifyingMutation } from '../../api/useNotifyingMutation'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { useYearParam } from '../../components/useYearParam'
+import { YearSwitcher } from '../../components/YearSwitcher'
 import { formatDate, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { absenceKeys } from '../absences/api'
 import { calendarKeys } from '../calendar/api'
 import { timeTrackingKeys } from '../timeTracking/api'
 import { businessToday } from '../timeTracking/week'
-import { firstYear, lastYear, settlementPeriodKeys, settlementPeriodsApi, type SettlementPeriod } from './api'
+import { settlementPeriodKeys, settlementPeriodsApi, type SettlementPeriod } from './api'
 import { closeBlockers, monthName, periodState, periodStateColors, periodStateLabels } from './periodStatus'
 
 /**
@@ -18,11 +20,9 @@ import { closeBlockers, monthName, periodState, periodStateColors, periodStateLa
  * administrator closes the months that have ended. The year lives in the URL.
  */
 export function SettlementPeriodsPage() {
-  const [params, setParams] = useSearchParams()
   const today = businessToday()
   const currentYear = Number(today.slice(0, 4))
-  const yearParam = Number(params.get('year'))
-  const year = Number.isInteger(yearParam) && yearParam >= firstYear && yearParam <= lastYear ? yearParam : currentYear
+  const [year, goToYear] = useYearParam(currentYear)
 
   const periods = useQuery({
     queryKey: settlementPeriodKeys.year(year),
@@ -32,23 +32,12 @@ export function SettlementPeriodsPage() {
   const [closing, setClosing] = useState<SettlementPeriod | null>(null)
   const close = useNotifyingMutation({
     mutationFn: settlementPeriodsApi.close,
-    // Closed days show up in the calendar and lock time entries.
-    invalidates: [settlementPeriodKeys.all, calendarKeys.all, timeTrackingKeys.all],
+    // Closed days show up in the calendar and lock time entries and absences.
+    invalidates: [settlementPeriodKeys.all, calendarKeys.all, timeTrackingKeys.all, absenceKeys.all],
     successMessage: 'Zamknięto okres rozliczeniowy.',
     onSuccess: () => setClosing(null),
     notifyOnError: true,
   })
-
-  const goToYear = (next: number) =>
-    setParams(
-      (current) => {
-        const nextParams = new URLSearchParams(current)
-        if (next === currentYear) nextParams.delete('year')
-        else nextParams.set('year', String(next))
-        return nextParams
-      },
-      { replace: true },
-    )
 
   return (
     <Stack>
@@ -57,36 +46,14 @@ export function SettlementPeriodsPage() {
         <Text c="dimmed" size="sm">
           Okresem rozliczeniowym jest miesiąc kalendarzowy. Wymiar czasu pracy pełnego etatu (art. 130 Kodeksu pracy) to
           8 godzin za każdy dzień od poniedziałku do piątku, pomniejszone o 8 godzin za każde święto przypadające w innym
-          dniu niż niedziela. Zamknięcie okresu blokuje wpisy czasu pracy z jego dni i jest nieodwracalne.
+          dniu niż niedziela. Zamknięcie okresu blokuje wpisy czasu pracy i nieobecności z jego dni i jest
+          nieodwracalne.
         </Text>
       </div>
 
       <Card withBorder radius="md" p={0}>
-        <Group gap="xs" p="md">
-          <ActionIcon
-            variant="default"
-            aria-label="Poprzedni rok"
-            disabled={year <= firstYear}
-            onClick={() => goToYear(year - 1)}
-          >
-            <IconChevronLeft size={16} />
-          </ActionIcon>
-          <Text fw={600} miw={60} ta="center">
-            {year}
-          </Text>
-          <ActionIcon
-            variant="default"
-            aria-label="Następny rok"
-            disabled={year >= lastYear}
-            onClick={() => goToYear(year + 1)}
-          >
-            <IconChevronRight size={16} />
-          </ActionIcon>
-          {year !== currentYear && (
-            <Button variant="subtle" size="xs" onClick={() => goToYear(currentYear)}>
-              Bieżący rok
-            </Button>
-          )}
+        <Group p="md">
+          <YearSwitcher year={year} currentYear={currentYear} onChange={goToYear} />
         </Group>
 
         <QueryState query={periods}>
@@ -130,8 +97,8 @@ export function SettlementPeriodsPage() {
         onConfirm={() => closing && close.mutate(closing)}
         onClose={() => setClosing(null)}
       >
-        Wpisów czasu pracy z tego miesiąca nie będzie można dodawać, zmieniać ani usuwać, a timesheetów tygodni leżących
-        w całości w zamkniętych okresach – wysyłać. Zamknięcia nie można cofnąć.
+        Wpisów czasu pracy i nieobecności z tego miesiąca nie będzie można dodawać, zmieniać ani usuwać, a timesheetów
+        tygodni leżących w całości w zamkniętych okresach – wysyłać. Zamknięcia nie można cofnąć.
       </ConfirmDialog>
     </Stack>
   )

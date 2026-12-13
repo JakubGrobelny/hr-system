@@ -43,9 +43,14 @@ export const periodStateColors: Record<PeriodState, string> = {
 }
 
 /** What has to be finished before the period can be closed. */
-export function closeBlockers(period: Pick<SettlementPeriod, 'pendingTimesheets' | 'runningTimers'>): string[] {
+export function closeBlockers(
+  period: Pick<SettlementPeriod, 'pendingTimesheets' | 'runningTimers' | 'pendingAbsenceRequests'>,
+): string[] {
   const blockers: string[] = []
   if (period.pendingTimesheets > 0) blockers.push(`Timesheety czekające na decyzję: ${period.pendingTimesheets}`)
   if (period.runningTimers > 0) blockers.push(`Uruchomione timery: ${period.runningTimers}`)
+  if (period.pendingAbsenceRequests > 0) {
+    blockers.push(`Wnioski o nieobecność czekające na decyzję: ${period.pendingAbsenceRequests}`)
+  }
   return blockers
 }

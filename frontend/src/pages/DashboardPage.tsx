@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
-import { useApprovalSummary } from '../features/approvals/api'
+import { pendingTotal, useApprovalSummary } from '../features/approvals/api'
 import { approvalsPath } from '../features/approvals/paths'
 import { employeesApi, employeeKeys } from '../features/employees/api'
 import { profilePath } from '../features/organization/paths'
@@ -22,15 +22,21 @@ export function DashboardPage() {
     .flatMap((section) => section.items)
     .filter((module) => module.key !== 'dashboard')
   const pendingTimesheets = approvals.data?.pendingTimesheets ?? 0
+  const pendingAbsenceRequests = approvals.data?.pendingAbsenceRequests ?? 0
 
   return (
     <Stack gap="lg">
       <Title order={2}>Witaj, {user.firstName}!</Title>
 
-      {pendingTimesheets > 0 && (
+      {pendingTotal(approvals.data) > 0 && (
         <Alert color="yellow" icon={<IconChecklist size={20} />} title="Czekają na Twoją decyzję">
           <Group justify="space-between">
-            <Text size="sm">Timesheety do zatwierdzenia: {pendingTimesheets}</Text>
+            <Stack gap={0}>
+              {pendingTimesheets > 0 && <Text size="sm">Timesheety do zatwierdzenia: {pendingTimesheets}</Text>}
+              {pendingAbsenceRequests > 0 && (
+                <Text size="sm">Wnioski o nieobecność do rozpatrzenia: {pendingAbsenceRequests}</Text>
+              )}
+            </Stack>
             <Button component={Link} to={approvalsPath} size="xs" variant="light" color="yellow">
               Przejdź do zatwierdzania
             </Button>

@@ -13,6 +13,10 @@ export interface CalendarDay {
   isPeriodClosed: boolean
 }
 
+/** The years the server's calendar supports: settlement periods and leave exist only in them. */
+export const firstYear = 1990
+export const lastYear = 2100
+
 export const calendarKeys = {
   all: ['calendar'] as const,
   days: (from: string, to: string) => ['calendar', 'days', from, to] as const,
@@ -24,7 +28,15 @@ export const calendarApi = {
 
 const byDate = (days: CalendarDay[]): ReadonlyMap<string, CalendarDay> => new Map(days.map((day) => [day.date, day]))
 
-/** The days from `from` to `to` (inclusive, yyyy-mm-dd), by date. */
-export function useCalendarDays(from: string, to: string) {
-  return useQuery({ queryKey: calendarKeys.days(from, to), queryFn: () => calendarApi.getDays(from, to), select: byDate })
+/**
+ * The days from `from` to `to` (inclusive, yyyy-mm-dd, at most 366 days), by date. Not loaded
+ * while `enabled` is false, e.g. until a form has a valid period.
+ */
+export function useCalendarDays(from: string, to: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: calendarKeys.days(from, to),
+    queryFn: () => calendarApi.getDays(from, to),
+    select: byDate,
+    enabled,
+  })
 }

@@ -18,7 +18,7 @@ See [docs/architecture.md](docs/architecture.md) for a description of the archit
 ```
 backend/                     ASP.NET Core solution (HrSystem.slnx)
   src/HrSystem.Domain/         entities and business rules (no dependencies)
-  src/HrSystem.LaborLaw/       F# library: Polish public holidays and working time norms
+  src/HrSystem.LaborLaw/       F# library: Polish public holidays, working time norms, annual leave
   src/HrSystem.Application/    use cases (application services), DTOs, abstractions
   src/HrSystem.Infrastructure/ EF Core + PostgreSQL, ASP.NET Core Identity, migrations, seeding
   src/HrSystem.Api/            REST controllers, authentication/authorization, error handling

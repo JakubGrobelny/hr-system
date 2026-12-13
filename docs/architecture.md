@@ -60,7 +60,7 @@ flowchart LR
 | Project            | Responsibility | Key elements |
 |--------------------|----------------|--------------|
 | **Domain**         | Business entities and rules that must always hold. No external dependencies. | `Entity` (GUID v7 ids), `IAuditableEntity`, `DomainException`, `Employee` |
-| **LaborLaw** (F#)  | Polish labour law as pure functions of dates: no state, database or clock. Its public API is designed for C# callers (static members on classes, records with `IReadOnlyList`). | `PolishCalendar` (public holidays incl. Easter-based ones, working days), `WorkingTime` (working time norm of a period, art. 130 KP) |
+| **LaborLaw** (F#)  | Polish labour law as pure functions of dates: no state, database or clock. Its public API is designed for C# callers (static members on classes, records with `IReadOnlyList`). | `PolishCalendar` (public holidays incl. Easter-based ones, working days), `WorkingTime` (working time norm of a period, art. 130 KP), `Leave` (annual leave entitlement: 20/26 days, proration, first-job accrual; working days of an absence) |
 | **Application**    | Use cases of the system, expressed as application services per module. Defines the abstractions it needs from the outside world. | `IAppDbContext`, `ICurrentUser`, `EmployeeService`, DTOs, `Roles`, `NotFoundException`, `ForbiddenAccessException` |
 | **Infrastructure** | Implementation of the abstractions: persistence, identity, seeding. | `AppDbContext` (EF Core + Npgsql), entity configurations, migrations, `ApplicationUser`, `UserAdministrationService`, `DatabaseInitializer` |
 | **Api**            | HTTP entry point: routing, (de)serialization, authentication, authorization, mapping exceptions to HTTP responses. | Controllers, `CurrentUser`, `Policies`, `GlobalExceptionHandler`, `Program.cs` |
@@ -100,7 +100,9 @@ the application services check them:
 | Project: edit, change status, hand over, assign members | the project's owner, or an administrator (e.g. when the owner has left) |
 | Time entry, timer | only the employee who registered it; other employees' entries are not visible (404) |
 | Timesheet: submit | only the employee; the timesheet is visible to the employee and their approvers, to anyone else it does not exist (404) |
-| Timesheet, absence request: approve or reject | the employee's **approver**: their direct manager from the organization structure while the manager is employed (not the Manager role); for an employee without one, HR. Nobody decides on their own requests (403). Deputies come with absences |
+| Absence request: submit, withdraw | only the employee; the request is visible to the employee and their approvers, to anyone else it does not exist (404). An approver cannot withdraw it (403) |
+| Timesheet, absence request: approve or reject | the employee's **approver**: their direct manager from the organization structure while the manager is employed (not the Manager role); for an employee without one, HR. Nobody decides on their own requests (403). Deputies are not supported yet |
+| Leave corrections, any employee's leave and requests | HR (role) |
 | Notification | only its recipient (marking someone else's as read: 404) |
 | Settlement period: close | administrators (role) |
 
@@ -170,13 +172,56 @@ stateDiagram-v2
   Monday, Pentecost and Corpus Christi are derived from it.
 - An administrator **closes** a month once it has ended. Closing is final and is refused while a
   timer started in the month or earlier is running, or a timesheet of a week overlapping the month
-  waits for a decision: either would change the month after it was closed.
+  or an absence request with a day in it waits for a decision: any of them would change the month
+  after it was closed.
 - After closing, the month's time entries cannot be added, changed, deleted or moved in or out. A
   timesheet whose whole week lies in closed months cannot be submitted (its entries could not be
   corrected after a rejection anyway). A week that only starts or ends in a closed month can still
-  be submitted: the entries of its closed days are locked anyway.
+  be submitted: the entries of its closed days are locked anyway. An absence with a day in a closed
+  month can neither be requested nor withdrawn.
 - `GET /api/calendar/days` gives every signed-in user the working days, holidays and closed days of
-  a range (at most 366 days); the time tracking week shows them as badges.
+  a range (at most 366 days); the time tracking week and the absence request form use them.
+
+#### Absences and leave
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: request
+    Pending --> Approved: approve
+    Pending --> Rejected: reject (comment required)
+    Pending --> Cancelled: withdraw
+    Approved --> Cancelled: withdraw before the first day
+```
+
+- An **absence request** has a type, a period of whole days within one calendar year, and the
+  number of working days in it (Monday to Friday without public holidays, from `HrSystem.LaborLaw`);
+  a period without working days cannot be requested. An employee's pending and approved absences
+  do not overlap, and they lie within the employment.
+- Every type goes through approval, by the same approvers as timesheets. Submitting notifies the
+  approvers, a decision notifies the employee, and withdrawing an *approved* absence notifies the
+  approvers again. A decision is final; the employee withdraws a pending request at any time and an
+  approved one until the day before it starts.
+- Types: **annual leave** and **leave on demand** (a part of the annual leave, at most 4 days a
+  year, requested on its first day at the latest, art. 167² of the Labour Code) use the annual
+  leave; **child care** (art. 188) is limited to 2 days a year; occasional leave, unpaid leave and
+  sick leave have no limit here.
+- The **annual leave** of a year (`Leave.AnnualEntitlement`, art. 154–155¹ and 158):
+  - 20 days, or 26 days from the day the employee's seniority reaches 10 years (prior seniority
+    from HR's employee record plus the months since hiring, counted by art. 112 of the Civil Code).
+  - In a year the employment starts after 1 January or ends before 31 December, proportionally:
+    `annual × calendar months of employment / 12`, rounded up.
+  - In the year of the **first job** (a flag in the employee record), the leave accrues: 1/12 of
+    the annual days for every completed month of work, rounded up, computed for the day it is
+    asked for. From the next year, the full amount.
+  - Plus HR's **corrections** (e.g. leave carried over from the previous year, ±100 days); they
+    are append-only, and a mistake is undone with a reverse correction.
+- **Remaining** leave = entitlement + corrections − approved − pending days of annual leave and
+  leave on demand. Pending days count as used, so the employee cannot request the same days twice.
+  A new request is refused if, on any of its later start days, the requests up to then would exceed
+  what the employee is entitled to by that day (this matters while leave accrues). The check runs
+  when a request is submitted, under a transaction-level advisory lock per employee and year
+  (`leave_balance_lock_key`), so two concurrent requests cannot both take the last days. Approving
+  does not check the balance again.
 
 ### 2.3 Request processing
 
@@ -269,10 +314,15 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | Decision data match the status, a rejection has a comment, and nobody decides on their own timesheet | `CHECK` `ck_timesheets_decision`, `ck_timesheets_not_own_decision` |
 | Entries of a submitted or approved week cannot be added, changed or deleted, and a week cannot be submitted while a timer started in it (or earlier) runs | triggers `trg_time_entries_timesheet_lock` (`ck_time_entries_timesheet_locked`) and `trg_timesheets_workflow` (`ck_timesheets_no_running_timer`). A transaction-level advisory lock per employee and week, shared for entry changes and exclusive for submitting, serializes submitting against concurrent changes of the week's entries |
 | Every timesheet status change is recorded | trigger `trg_timesheets_history` inserts into `timesheet_history`; the application never writes to it |
-| A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types) |
+| A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types, the absence request for the absence ones). It compares `type::text`, because enum values added by a migration cannot be used in the same transaction |
 | A closed settlement period is a whole calendar month, and periods do not overlap (no month is closed twice) | `CHECK` `ck_closed_periods_calendar_month`; exclusion constraint `ex_closed_periods_no_overlap` (`EXCLUDE USING gist (daterange(start_date, end_date, '[]') WITH &&)`) |
-| Closing is final, and waits until no timer started in or before the period runs and no timesheet of its weeks waits for a decision | trigger `trg_closed_periods_check` (`ck_closed_periods_final` for UPDATE, DELETE and TRUNCATE; `ck_closed_periods_no_running_timer`, `ck_closed_periods_no_pending_timesheet`) |
+| Closing is final, and waits until no timer started in or before the period runs and no timesheet of its weeks or absence request with a day in it waits for a decision | trigger `trg_closed_periods_check` (`ck_closed_periods_final` for UPDATE, DELETE and TRUNCATE; `ck_closed_periods_no_running_timer`, `ck_closed_periods_no_pending_timesheet`, `ck_closed_periods_no_pending_absence`) |
 | Time entries of a closed period cannot be added, changed, deleted or moved in or out; a timesheet whose whole week lies in closed periods cannot change | triggers `trg_time_entries_closed_period` (`ck_time_entries_period_closed`) and `trg_timesheets_workflow` (`ck_timesheets_period_closed`). A transaction-level advisory lock per month, shared for entry and timesheet changes and exclusive for closing, serializes closing against concurrent changes. Months are always locked before timesheet weeks (the closed-period trigger runs first, as triggers fire in name order), so the two kinds of locks cannot deadlock |
+| An employee's pending and approved absences do not overlap | exclusion constraint `ex_absence_requests_no_overlap`: `EXCLUDE USING gist (employee_id WITH =, daterange(start_date, end_date, '[]') WITH &&) WHERE (status IN ('pending', 'approved'))` |
+| An absence request lies within one calendar year and its working days fit its length; decision data match the status, and nobody decides on their own request | PostgreSQL enums `absence_type`, `absence_request_status`; `CHECK` `ck_absence_requests_period`, `ck_absence_requests_working_days`, `ck_absence_requests_decision`, `ck_absence_requests_not_own_decision` |
+| Absence requests follow the workflow (new ones are pending; pending → approved, rejected or cancelled; approved → cancelled) and keep their employee, type and period | trigger `trg_absence_requests_check` (`ck_absence_requests_status_transition`, `ck_absence_requests_fixed`) |
+| Absences with a day in a closed period cannot be added, changed or deleted | trigger `trg_absence_requests_check` (`ck_absence_requests_period_closed`); it takes the shared month locks of the settlement periods in ascending order. Lock order: the application's leave balance lock (per employee and year), then months, then timesheet weeks |
+| HR's leave corrections are append-only, non-zero, at most ±100 days and have a reason; prior seniority is 0–600 months | triggers `trg_leave_adjustments_append_only`, `trg_leave_adjustments_no_truncate` (`ck_leave_adjustments_append_only`); `CHECK` `ck_leave_adjustments_days`, `ck_leave_adjustments_reason`, `ck_employees_prior_seniority` |
 
 ### 2.5 Tests
 
@@ -294,7 +344,9 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 - `HrSystem.LaborLaw.Tests` (F#, xUnit + [FsCheck](https://fscheck.github.io/FsCheck/)) checks the
   labour law library against known dates and norms, and with properties over random years and
   periods: norms add up over adjacent periods, a week without holidays has 40 hours, a Saturday
-  holiday lowers the norm but not the working days.
+  holiday lowers the norm but not the working days. For leave, over random employments: the
+  entitlement stays between 0 and 26 days, never decreases during a year, accrual never exceeds
+  proration, and a year split between two employers gives 20–21 days in total.
 
 The EF Core in-memory provider is deliberately not used, because it ignores constraints, transactions
 and SQL translation, so it would hide exactly the errors these tests are meant to catch.

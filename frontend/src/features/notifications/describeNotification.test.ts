@@ -13,6 +13,15 @@ function notification(type: NotificationType, actor = manager): AppNotification 
     isRead: false,
     actor,
     timesheet: { id: 't1', weekStart: '2026-11-30', employee },
+    absenceRequest: null,
+  }
+}
+
+function absenceNotification(type: NotificationType, actor = manager): AppNotification {
+  return {
+    ...notification(type, actor),
+    timesheet: null,
+    absenceRequest: { id: 'a1', type: 'AnnualLeave', startDate: '2027-02-08', endDate: '2027-02-12', employee },
   }
 }
 
@@ -33,5 +42,38 @@ describe('describeNotification', () => {
     expect(approved.message).toBe('Tydzień 30.11–6.12.2026 · Piotr Nowak')
     expect(rejected.title).toContain('odrzucony')
     expect(rejected.link).toBe('/time-tracking?week=2026-11-30')
+  })
+
+  it('sends the approver to the absence request', () => {
+    const requested = describeNotification(absenceNotification('AbsenceRequested', employee))
+    const cancelled = describeNotification(absenceNotification('AbsenceCancelled', employee))
+
+    expect(requested).toEqual({
+      title: 'Wniosek o nieobecność do rozpatrzenia',
+      message: 'Jan Wiśniewski · Urlop wypoczynkowy 8–12.02.2027',
+      link: '/approvals/absences/a1',
+    })
+    expect(cancelled.title).toBe('Nieobecność wycofana')
+    expect(cancelled.link).toBe('/approvals/absences/a1')
+  })
+
+  it('sends the employee to the year of the decided absence', () => {
+    const approved = describeNotification(absenceNotification('AbsenceApproved'))
+    const rejected = describeNotification(absenceNotification('AbsenceRejected'))
+
+    expect(approved).toEqual({
+      title: 'Wniosek o nieobecność zatwierdzony',
+      message: 'Urlop wypoczynkowy 8–12.02.2027 · Piotr Nowak',
+      link: '/absences?year=2027',
+    })
+    expect(rejected.title).toContain('odrzucony')
+  })
+
+  it('falls back to a generic text when the record is missing', () => {
+    expect(describeNotification({ ...notification('AbsenceApproved'), absenceRequest: null })).toEqual({
+      title: 'Powiadomienie',
+      message: 'Piotr Nowak',
+      link: '/',
+    })
   })
 })

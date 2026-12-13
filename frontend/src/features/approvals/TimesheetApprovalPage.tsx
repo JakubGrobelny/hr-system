@@ -1,9 +1,8 @@
-import { Alert, Badge, Button, Card, Group, Modal, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core'
 import { IconArrowLeft, IconCheck, IconX } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { getErrorMessage } from '../../api/client'
 import { useNotifyingMutation } from '../../api/useNotifyingMutation'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Field } from '../../components/Field'
@@ -19,8 +18,7 @@ import { addDays, formatDuration, formatWeekRange } from '../timeTracking/week'
 import { WeekEntriesTable } from '../timeTracking/WeekEntriesTable'
 import { approvalKeys } from './api'
 import { approvalsPath } from './paths'
-
-const commentMaxLength = 1000
+import { RejectModal } from './RejectModal'
 
 /** A submitted timesheet with its entries, where the approver approves or rejects it. */
 export function TimesheetApprovalPage() {
@@ -141,6 +139,8 @@ function TimesheetReview({ detail }: { detail: TimesheetDetail }) {
 
       <RejectModal
         opened={rejecting}
+        title="Odrzucić timesheet?"
+        description="Napisz, co pracownik ma poprawić. Zobaczy komentarz przy swoim timesheecie."
         loading={reject.isPending}
         error={reject.error}
         onSubmit={(comment) => reject.mutate(comment)}
@@ -150,55 +150,5 @@ function TimesheetReview({ detail }: { detail: TimesheetDetail }) {
         }}
       />
     </>
-  )
-}
-
-function RejectModal({
-  opened,
-  loading,
-  error,
-  onSubmit,
-  onClose,
-}: {
-  opened: boolean
-  loading: boolean
-  error: Error | null
-  onSubmit: (comment: string) => void
-  onClose: () => void
-}) {
-  const [comment, setComment] = useState('')
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (comment.trim()) onSubmit(comment.trim())
-  }
-
-  return (
-    <Modal opened={opened} onClose={onClose} title="Odrzucić timesheet?" centered>
-      <form onSubmit={submit}>
-        <Stack>
-          <Textarea
-            label="Komentarz"
-            description="Napisz, co pracownik ma poprawić. Zobaczy komentarz przy swoim timesheecie."
-            required
-            autosize
-            minRows={3}
-            maxLength={commentMaxLength}
-            value={comment}
-            onChange={(event) => setComment(event.currentTarget.value)}
-            data-autofocus
-          />
-          {error && <Alert color="red">{getErrorMessage(error)}</Alert>}
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              Anuluj
-            </Button>
-            <Button type="submit" color="red" loading={loading} disabled={!comment.trim()}>
-              Odrzuć
-            </Button>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
   )
 }

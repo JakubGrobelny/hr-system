@@ -4,6 +4,7 @@
  * Weeks start on Monday.
  */
 
+import { formatDateRange } from '../../format'
 import type { TimeEntry } from './api'
 
 const businessDateFormat = new Intl.DateTimeFormat('en-CA', {
@@ -50,14 +51,7 @@ export function dayName(isoDate: string): string {
 }
 
 /** E.g. "7–13.12.2026", "28.12.2026–3.01.2027". */
-export function formatWeekRange(monday: string): string {
-  const [startYear, startMonth, startDay] = monday.split('-')
-  const [endYear, endMonth, endDay] = addDays(monday, 6).split('-')
-  const end = `${Number(endDay)}.${endMonth}.${endYear}`
-  if (startYear !== endYear) return `${Number(startDay)}.${startMonth}.${startYear}–${end}`
-  if (startMonth !== endMonth) return `${Number(startDay)}.${startMonth}–${end}`
-  return `${Number(startDay)}–${end}`
-}
+export const formatWeekRange = (monday: string) => formatDateRange(monday, addDays(monday, 6))
 
 /** "09:00:00" → "09:00". An entry's end of 00:00 is midnight at the end of its day, shown as 24:00. */
 export function formatTime(time: string, isEnd = false): string {
