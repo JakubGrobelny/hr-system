@@ -44,6 +44,11 @@ export interface ModuleDefinition {
   description: string
   /** Roles allowed to open the module; empty means every signed-in user. */
   roles?: readonly Role[]
+  /**
+   * Shown only to users who decide on other people's requests. That follows from the organization
+   * structure (a manager of someone, or HR), not from a role, so the server reports it.
+   */
+  forApprovers?: boolean
   /** Milestone in which the module is delivered. */
   milestone: string
 }
@@ -104,7 +109,7 @@ export const navigation: NavigationSection[] = [
         path: '/approvals',
         icon: IconChecklist,
         description: 'Timesheety i wnioski o nieobecność oczekujące na decyzję przełożonego lub zastępcy.',
-        roles: [Roles.Manager],
+        forApprovers: true,
         milestone: Milestones.core,
       },
       {
@@ -189,9 +194,17 @@ export const navigation: NavigationSection[] = [
 
 export const allModules: ModuleDefinition[] = navigation.flatMap((section) => section.items)
 
+/** What decides which modules a user sees. */
+export interface NavigationAccess {
+  roles: readonly string[]
+  /** Whether the user decides on other people's requests (see `ModuleDefinition.forApprovers`). */
+  isApprover: boolean
+}
+
 /** Navigation filtered to the modules the user is allowed to open; empty sections are dropped. */
-export function visibleNavigation(userRoles: readonly string[], sections = navigation): NavigationSection[] {
+export function visibleNavigation({ roles, isApprover }: NavigationAccess, sections = navigation): NavigationSection[] {
+  const isVisible = (item: ModuleDefinition) => hasAnyRole(roles, item.roles) && (!item.forApprovers || isApprover)
   return sections
-    .map((section) => ({ ...section, items: section.items.filter((item) => hasAnyRole(userRoles, item.roles)) }))
+    .map((section) => ({ ...section, items: section.items.filter(isVisible) }))
     .filter((section) => section.items.length > 0)
 }

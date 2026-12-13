@@ -1,0 +1,83 @@
+import { Alert, Button, Card, Stack, Table, Text, Title } from '@mantine/core'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { formatTimestamp } from '../../format'
+import { QueryState } from '../../pages/QueryState'
+import { EmployeeLink } from '../organization/EmployeeTable'
+import { timeTrackingApi, timeTrackingKeys } from '../timeTracking/api'
+import { formatDuration, formatWeekRange } from '../timeTracking/week'
+import { useApprovalSummary } from './api'
+import { timesheetApprovalPath } from './paths'
+
+/** Requests waiting for the signed-in user's decision. */
+export function ApprovalsPage() {
+  const summary = useApprovalSummary()
+  const pending = useQuery({
+    queryKey: timeTrackingKeys.pendingTimesheets,
+    queryFn: timeTrackingApi.getPendingTimesheets,
+    refetchInterval: 60_000,
+  })
+
+  return (
+    <Stack>
+      <div>
+        <Title order={2}>Do zatwierdzenia</Title>
+        <Text c="dimmed" size="sm">
+          Decyzje należą do bezpośredniego przełożonego pracownika. Wnioski osób bez przełożonego rozpatruje dział HR.
+        </Text>
+      </div>
+
+      {summary.data?.isApprover === false && (
+        <Alert color="gray">Nie zatwierdzasz wniosków innych osób – nikt nie podlega Ci w strukturze organizacyjnej.</Alert>
+      )}
+
+      <Card withBorder radius="md" p={0}>
+        <Title order={4} p="md">
+          Timesheety
+        </Title>
+        <QueryState query={pending}>
+          {(timesheets) =>
+            timesheets.length === 0 ? (
+              <Text c="dimmed" size="sm" px="md" pb="md">
+                Brak timesheetów oczekujących na decyzję.
+              </Text>
+            ) : (
+              <Table.ScrollContainer minWidth={640}>
+                <Table verticalSpacing="sm" highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Pracownik</Table.Th>
+                      <Table.Th>Tydzień</Table.Th>
+                      <Table.Th ta="right">Suma</Table.Th>
+                      <Table.Th>Wysłano</Table.Th>
+                      <Table.Th />
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {timesheets.map((timesheet) => (
+                      <Table.Tr key={timesheet.id}>
+                        <Table.Td>
+                          <EmployeeLink employee={timesheet.employee} />
+                        </Table.Td>
+                        <Table.Td>{formatWeekRange(timesheet.weekStart)}</Table.Td>
+                        <Table.Td ta="right" ff="monospace">
+                          {formatDuration(timesheet.totalSeconds)}
+                        </Table.Td>
+                        <Table.Td>{formatTimestamp(timesheet.submittedAt)}</Table.Td>
+                        <Table.Td ta="right">
+                          <Button component={Link} to={timesheetApprovalPath(timesheet.id)} variant="light" size="xs">
+                            Sprawdź
+                          </Button>
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )
+          }
+        </QueryState>
+      </Card>
+    </Stack>
+  )
+}

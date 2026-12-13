@@ -3,6 +3,8 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireRole } from './auth/RequireRole'
 import { UsersPage } from './features/admin/UsersPage'
+import { ApprovalsPage } from './features/approvals/ApprovalsPage'
+import { TimesheetApprovalPage } from './features/approvals/TimesheetApprovalPage'
 import { HrPage } from './features/hr/HrPage'
 import { EmployeeProfilePage } from './features/organization/EmployeeProfilePage'
 import { OrganizationPage } from './features/organization/OrganizationPage'
@@ -21,6 +23,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage'
 const pages: Partial<Record<ModuleKey, ReactNode>> = {
   dashboard: <DashboardPage />,
   timeTracking: <TimeTrackingPage />,
+  approvals: <ApprovalsPage />,
   organization: <OrganizationPage />,
   projects: <ProjectsPage />,
   hr: <HrPage />,
@@ -31,6 +34,7 @@ const pages: Partial<Record<ModuleKey, ReactNode>> = {
 const subpageRoutes: RouteObject[] = [
   { path: 'organization/employees/:id', element: <EmployeeProfilePage /> },
   { path: 'projects/:id', element: <ProjectDetailPage /> },
+  { path: 'approvals/timesheets/:id', element: <TimesheetApprovalPage /> },
 ]
 
 const moduleRoutes: RouteObject[] = allModules.map((module) => {

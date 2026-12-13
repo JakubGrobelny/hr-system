@@ -4,6 +4,8 @@
  * Weeks start on Monday.
  */
 
+import type { TimeEntry } from './api'
+
 const businessDateFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Warsaw',
   year: 'numeric',
@@ -62,6 +64,14 @@ export function formatTime(time: string, isEnd = false): string {
   const hoursAndMinutes = time.slice(0, 5)
   return isEnd && hoursAndMinutes === '00:00' ? '24:00' : hoursAndMinutes
 }
+
+/** E.g. "09:00–12:30"; "09:00–…" while the timer runs. */
+export const timeRange = (entry: TimeEntry) =>
+  `${formatTime(entry.startTime)}–${entry.endTime ? formatTime(entry.endTime, true) : '…'}`
+
+/** Total seconds of the finished entries; a running timer is not counted. */
+export const sumDurations = (entries: readonly TimeEntry[]) =>
+  entries.reduce((total, entry) => total + (entry.durationSeconds ?? 0), 0)
 
 const minutesPerDay = 24 * 60
 

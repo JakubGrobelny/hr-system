@@ -1,8 +1,11 @@
-import { Anchor, Badge, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { IconChecklist } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
+import { useApprovalSummary } from '../features/approvals/api'
+import { approvalsPath } from '../features/approvals/paths'
 import { employeesApi, employeeKeys } from '../features/employees/api'
 import { profilePath } from '../features/organization/paths'
 import { Milestones, allModules, visibleNavigation } from '../layout/navigation'
@@ -11,16 +14,29 @@ import { QueryState } from './QueryState'
 export function DashboardPage() {
   const { user } = useAuth()
   const profile = useQuery({ queryKey: employeeKeys.me, queryFn: employeesApi.getMe })
+  const approvals = useApprovalSummary()
 
   if (!user) return null
 
-  const modules = visibleNavigation(user.roles)
+  const modules = visibleNavigation({ roles: user.roles, isApprover: approvals.data?.isApprover ?? false })
     .flatMap((section) => section.items)
     .filter((module) => module.key !== 'dashboard')
+  const pendingTimesheets = approvals.data?.pendingTimesheets ?? 0
 
   return (
     <Stack gap="lg">
       <Title order={2}>Witaj, {user.firstName}!</Title>
+
+      {pendingTimesheets > 0 && (
+        <Alert color="yellow" icon={<IconChecklist size={20} />} title="Czekają na Twoją decyzję">
+          <Group justify="space-between">
+            <Text size="sm">Timesheety do zatwierdzenia: {pendingTimesheets}</Text>
+            <Button component={Link} to={approvalsPath} size="xs" variant="light" color="yellow">
+              Przejdź do zatwierdzania
+            </Button>
+          </Group>
+        </Alert>
+      )}
 
       <Card withBorder radius="md">
         <Title order={4} mb="sm">

@@ -1,62 +1,73 @@
-import { ActionIcon, Badge, Button, Card, Group, Table, Text, ThemeIcon, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Popover, Text, ThemeIcon, Tooltip } from '@mantine/core'
 import {
   IconChevronLeft,
   IconChevronRight,
+  IconHistory,
   IconLock,
   IconPencil,
   IconPlayerPlay,
   IconPlus,
+  IconSend,
   IconTrash,
 } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useNotifyingMutation } from '../../api/useNotifyingMutation'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { formatDate } from '../../format'
+import { formatDate, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
-import { timeTrackingApi, timeTrackingKeys, type TimeEntry } from './api'
-import { Elapsed } from './Elapsed'
+import { timeTrackingApi, timeTrackingKeys, type TimeEntry, type Timesheet } from './api'
 import { TimeEntryFormModal, type NewEntryDefaults } from './TimeEntryFormModal'
+import { TimesheetHistory } from './TimesheetHistory'
+import { isWeekLocked, submitAvailability, timesheetStatusColors, timesheetStatusLabels } from './timesheetStatus'
 import {
   addDays,
   businessToday,
-  dayName,
   formatDuration,
-  formatTime,
   formatWeekRange,
   isIsoDate,
   startOfWeek,
   suggestEntryTimes,
-  weekDays,
+  sumDurations,
+  timeRange,
 } from './week'
+import { WeekEntriesTable } from './WeekEntriesTable'
 
 type FormState = { entry: TimeEntry } | { defaults: NewEntryDefaults }
 
-const sumDurations = (entries: readonly TimeEntry[]) =>
-  entries.reduce((total, entry) => total + (entry.durationSeconds ?? 0), 0)
-
-const timeRange = (entry: TimeEntry) =>
-  `${formatTime(entry.startTime)}–${entry.endTime ? formatTime(entry.endTime, true) : '…'}`
-
-/** The signed-in employee's entries of one week, Monday to Sunday. The week lives in the URL. */
+/**
+ * The signed-in employee's entries of one week, Monday to Sunday, and the week's timesheet: its
+ * status and submitting it for approval. The week lives in the URL.
+ */
 export function TimesheetWeek() {
   const [params, setParams] = useSearchParams()
   const today = businessToday()
   const currentMonday = startOfWeek(today)
   const weekParam = params.get('week')
   const monday = isIsoDate(weekParam) ? startOfWeek(weekParam) : currentMonday
-  const days = weekDays(monday)
+  const sunday = addDays(monday, 6)
 
   const entries = useQuery({
-    queryKey: timeTrackingKeys.entries(monday, days[6]),
-    queryFn: () => timeTrackingApi.getEntries(monday, days[6]),
+    queryKey: timeTrackingKeys.entries(monday, sunday),
+    queryFn: () => timeTrackingApi.getEntries(monday, sunday),
+    placeholderData: keepPreviousData,
+  })
+  const timesheetQuery = useQuery({
+    queryKey: timeTrackingKeys.timesheetWeek(monday),
+    queryFn: () => timeTrackingApi.getTimesheetWeek(monday),
     placeholderData: keepPreviousData,
   })
   const projects = useQuery({ queryKey: timeTrackingKeys.projects, queryFn: timeTrackingApi.getProjects })
+  const timer = useQuery({ queryKey: timeTrackingKeys.timer, queryFn: timeTrackingApi.getTimer })
+
+  // The previous week's timesheet is kept while this one loads; its status must not be shown here.
+  const timesheet = timesheetQuery.data?.weekStart === monday ? timesheetQuery.data : undefined
+  const locked = isWeekLocked(timesheet?.status)
 
   const [form, setForm] = useState<FormState | null>(null)
   const [deleting, setDeleting] = useState<TimeEntry | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const remove = useNotifyingMutation({
     mutationFn: (entry: TimeEntry) => timeTrackingApi.deleteEntry(entry.id),
@@ -70,6 +81,13 @@ export function TimesheetWeek() {
       timeTrackingApi.startTimer({ projectId: entry.project.id, description: entry.description }),
     invalidates: [timeTrackingKeys.all],
     successMessage: 'Uruchomiono timer.',
+    notifyOnError: true,
+  })
+  const submit = useNotifyingMutation({
+    mutationFn: (week: string) => timeTrackingApi.submitTimesheet(week),
+    invalidates: [timeTrackingKeys.all],
+    successMessage: 'Wysłano timesheet do zatwierdzenia.',
+    onSuccess: () => setSubmitting(false),
     notifyOnError: true,
   })
 
@@ -86,6 +104,88 @@ export function TimesheetWeek() {
 
   // Time can be registered again only in projects that still accept it.
   const canResume = (entry: TimeEntry) => projects.data?.some((project) => project.id === entry.project.id) ?? false
+
+  const availability = timesheet
+    ? submitAvailability({
+        monday,
+        currentMonday,
+        status: timesheet.status,
+        runningTimerDate: timer.data?.date ?? null,
+      })
+    : ({ kind: 'hidden' } as const)
+  const weekTotal = entries.data ? sumDurations(entries.data) : 0
+
+  const dayActions = (day: string, dayEntries: TimeEntry[]) =>
+    !locked && (
+      <Tooltip label="Dodaj wpis">
+        <ActionIcon
+          variant="subtle"
+          aria-label={`Dodaj wpis: ${formatDate(day)}`}
+          onClick={() =>
+            setForm({
+              defaults: {
+                date: day,
+                ...suggestEntryTimes(dayEntries.flatMap((entry) => (entry.endTime ? [entry.endTime] : []))),
+              },
+            })
+          }
+        >
+          <IconPlus size={16} />
+        </ActionIcon>
+      </Tooltip>
+    )
+
+  const entryActions = (entry: TimeEntry) => {
+    if (entry.isRunning) {
+      return (
+        <Badge color="green" variant="light">
+          W toku
+        </Badge>
+      )
+    }
+    if (!entry.isEditable) {
+      return (
+        <Tooltip
+          label={
+            locked
+              ? 'Timesheet tego tygodnia został wysłany – wpis jest tylko do odczytu.'
+              : 'Projekt jest zarchiwizowany – wpis jest tylko do odczytu.'
+          }
+        >
+          <ThemeIcon variant="transparent" color="gray" size="sm">
+            <IconLock size={16} />
+          </ThemeIcon>
+        </Tooltip>
+      )
+    }
+    return (
+      <>
+        {canResume(entry) && (
+          <Tooltip label="Kontynuuj (uruchom timer)">
+            <ActionIcon
+              variant="subtle"
+              color="green"
+              aria-label="Kontynuuj"
+              loading={resume.isPending && resume.variables?.id === entry.id}
+              onClick={() => resume.mutate(entry)}
+            >
+              <IconPlayerPlay size={16} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+        <Tooltip label="Edytuj">
+          <ActionIcon variant="subtle" aria-label="Edytuj" onClick={() => setForm({ entry })}>
+            <IconPencil size={16} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label="Usuń">
+          <ActionIcon variant="subtle" color="red" aria-label="Usuń" onClick={() => setDeleting(entry)}>
+            <IconTrash size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </>
+    )
+  }
 
   return (
     <Card withBorder radius="md" p={0}>
@@ -106,147 +206,56 @@ export function TimesheetWeek() {
             </Button>
           )}
         </Group>
-        {entries.data && (
-          <Text>
-            Suma tygodnia: <b>{formatDuration(sumDurations(entries.data))}</b>
-          </Text>
-        )}
+
+        <Group gap="sm">
+          {entries.data && (
+            <Text>
+              Suma tygodnia: <b>{formatDuration(weekTotal)}</b>
+            </Text>
+          )}
+          {timesheet?.status && (
+            <Badge color={timesheetStatusColors[timesheet.status]} variant="light">
+              {timesheetStatusLabels[timesheet.status]}
+            </Badge>
+          )}
+          {timesheet && timesheet.history.length > 0 && (
+            <Popover position="bottom-end" width={340} shadow="md" withinPortal>
+              <Popover.Target>
+                <Button variant="subtle" size="xs" leftSection={<IconHistory size={14} />}>
+                  Historia
+                </Button>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <TimesheetHistory history={timesheet.history} />
+              </Popover.Dropdown>
+            </Popover>
+          )}
+          {availability.kind === 'available' && (
+            <Button leftSection={<IconSend size={16} />} onClick={() => setSubmitting(true)}>
+              {availability.resubmit ? 'Wyślij ponownie' : 'Wyślij do zatwierdzenia'}
+            </Button>
+          )}
+          {availability.kind === 'blocked' && (
+            <Tooltip label={availability.reason}>
+              <Button leftSection={<IconSend size={16} />} data-disabled onClick={(event) => event.preventDefault()}>
+                Wyślij do zatwierdzenia
+              </Button>
+            </Tooltip>
+          )}
+        </Group>
       </Group>
+
+      {timesheet && <TimesheetStatusAlert timesheet={timesheet} />}
 
       <QueryState query={entries}>
         {(data) => (
-          <Table.ScrollContainer minWidth={760}>
-            <Table verticalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th w={120}>Godziny</Table.Th>
-                  <Table.Th>Projekt</Table.Th>
-                  <Table.Th>Opis</Table.Th>
-                  <Table.Th w={90} ta="right">
-                    Czas
-                  </Table.Th>
-                  <Table.Th w={120} />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {days.map((day) => {
-                  const dayEntries = data.filter((entry) => entry.date === day)
-                  const addEntry = () =>
-                    setForm({
-                      defaults: {
-                        date: day,
-                        ...suggestEntryTimes(dayEntries.flatMap((entry) => (entry.endTime ? [entry.endTime] : []))),
-                      },
-                    })
-                  return (
-                    <Fragment key={day}>
-                      <Table.Tr bg="var(--mantine-color-default-hover)">
-                        <Table.Td colSpan={3}>
-                          <Group gap="xs">
-                            <Text fw={600} size="sm">
-                              {dayName(day)}, {formatDate(day)}
-                            </Text>
-                            {day === today && (
-                              <Badge size="xs" variant="light">
-                                Dziś
-                              </Badge>
-                            )}
-                          </Group>
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          <Text fw={600} size="sm">
-                            {formatDuration(sumDurations(dayEntries))}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          <Tooltip label="Dodaj wpis">
-                            <ActionIcon variant="subtle" aria-label={`Dodaj wpis: ${formatDate(day)}`} onClick={addEntry}>
-                              <IconPlus size={16} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Table.Td>
-                      </Table.Tr>
-                      {dayEntries.map((entry) => (
-                        <Table.Tr key={entry.id}>
-                          <Table.Td>
-                            <Text size="sm" ff="monospace">
-                              {timeRange(entry)}
-                            </Text>
-                          </Table.Td>
-                          <Table.Td>
-                            <Text size="sm" fw={500}>
-                              {entry.project.name}
-                            </Text>
-                            <Text size="xs" c="dimmed">
-                              {entry.client.name}
-                            </Text>
-                          </Table.Td>
-                          <Table.Td>
-                            <Text size="sm">{entry.description}</Text>
-                          </Table.Td>
-                          <Table.Td ta="right">
-                            {entry.isRunning ? (
-                              <Elapsed startedAt={entry.startedAt} size="sm" c="green" />
-                            ) : (
-                              <Text size="sm" ff="monospace">
-                                {formatDuration(entry.durationSeconds ?? 0)}
-                              </Text>
-                            )}
-                          </Table.Td>
-                          <Table.Td>
-                            <Group gap={4} justify="flex-end" wrap="nowrap">
-                              {entry.isRunning ? (
-                                <Badge color="green" variant="light">
-                                  W toku
-                                </Badge>
-                              ) : !entry.isEditable ? (
-                                <Tooltip label="Projekt jest zarchiwizowany – wpis jest tylko do odczytu.">
-                                  <ThemeIcon variant="transparent" color="gray" size="sm">
-                                    <IconLock size={16} />
-                                  </ThemeIcon>
-                                </Tooltip>
-                              ) : (
-                                <>
-                                  {canResume(entry) && (
-                                    <Tooltip label="Kontynuuj (uruchom timer)">
-                                      <ActionIcon
-                                        variant="subtle"
-                                        color="green"
-                                        aria-label="Kontynuuj"
-                                        loading={resume.isPending && resume.variables?.id === entry.id}
-                                        onClick={() => resume.mutate(entry)}
-                                      >
-                                        <IconPlayerPlay size={16} />
-                                      </ActionIcon>
-                                    </Tooltip>
-                                  )}
-                                  <Tooltip label="Edytuj">
-                                    <ActionIcon variant="subtle" aria-label="Edytuj" onClick={() => setForm({ entry })}>
-                                      <IconPencil size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                  <Tooltip label="Usuń">
-                                    <ActionIcon
-                                      variant="subtle"
-                                      color="red"
-                                      aria-label="Usuń"
-                                      onClick={() => setDeleting(entry)}
-                                    >
-                                      <IconTrash size={16} />
-                                    </ActionIcon>
-                                  </Tooltip>
-                                </>
-                              )}
-                            </Group>
-                          </Table.Td>
-                        </Table.Tr>
-                      ))}
-                    </Fragment>
-                  )
-                })}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <WeekEntriesTable
+            monday={monday}
+            entries={data}
+            today={today}
+            dayActions={dayActions}
+            entryActions={entryActions}
+          />
         )}
       </QueryState>
 
@@ -267,6 +276,59 @@ export function TimesheetWeek() {
         {deleting &&
           `Wpis „${deleting.description}” z ${formatDate(deleting.date)} (${timeRange(deleting)}) zostanie usunięty.`}
       </ConfirmDialog>
+
+      <ConfirmDialog
+        opened={submitting}
+        title="Wysłać timesheet do zatwierdzenia?"
+        confirmLabel="Wyślij"
+        confirmColor="blue"
+        loading={submit.isPending}
+        onConfirm={() => submit.mutate(monday)}
+        onClose={() => setSubmitting(false)}
+      >
+        Tydzień {formatWeekRange(monday)}, suma: {formatDuration(weekTotal)}. Do czasu decyzji przełożonego wpisów z tego
+        tygodnia nie można zmieniać.
+      </ConfirmDialog>
     </Card>
   )
+}
+
+function TimesheetStatusAlert({ timesheet }: { timesheet: Timesheet }) {
+  const decision = timesheet.decidedBy && `${timesheet.decidedBy.name}, ${formatTimestamp(timesheet.decidedAt)}`
+
+  switch (timesheet.status) {
+    case 'Submitted':
+      return (
+        <Box px="md" pb="md">
+          <Alert color="yellow">
+            Timesheet czeka na zatwierdzenie (wysłany {formatTimestamp(timesheet.submittedAt)}). Do czasu decyzji wpisów
+            z tego tygodnia nie można zmieniać.
+          </Alert>
+        </Box>
+      )
+    case 'Approved':
+      return (
+        <Box px="md" pb="md">
+          <Alert color="green">
+            Timesheet został zatwierdzony ({decision}). Wpisy z tego tygodnia są tylko do odczytu.
+          </Alert>
+        </Box>
+      )
+    case 'Rejected':
+      return (
+        <Box px="md" pb="md">
+          <Alert color="red" title="Timesheet został odrzucony">
+            <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+              „{timesheet.decisionComment}”
+            </Text>
+            <Text size="xs" c="dimmed" mb="xs">
+              {decision}
+            </Text>
+            <Text size="sm">Popraw wpisy i wyślij timesheet ponownie.</Text>
+          </Alert>
+        </Box>
+      )
+    default:
+      return null
+  }
 }

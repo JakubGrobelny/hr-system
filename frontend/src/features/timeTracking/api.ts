@@ -20,9 +20,53 @@ export interface TimeEntry {
   endedAt: string | null
   /** Null while the timer is running. */
   durationSeconds: number | null
-  /** False for entries of an archived project. */
+  /** False for entries of an archived project and of a week whose timesheet is submitted or approved. */
   isEditable: boolean
   isRunning: boolean
+}
+
+export type TimesheetStatus = 'Submitted' | 'Approved' | 'Rejected'
+
+export interface TimesheetHistoryEntry {
+  status: TimesheetStatus
+  changedAt: string
+  changedBy: EntityRef
+  comment: string | null
+}
+
+/** An employee's week and its approval state; `id` and `status` are null until it is submitted. */
+export interface Timesheet {
+  id: string | null
+  employee: EntityRef
+  /** Monday, yyyy-mm-dd. */
+  weekStart: string
+  status: TimesheetStatus | null
+  submittedAt: string | null
+  decidedAt: string | null
+  decidedBy: EntityRef | null
+  /** Why it was rejected. */
+  decisionComment: string | null
+  /** Finished entries of the week. */
+  totalSeconds: number
+  /** Oldest first. */
+  history: TimesheetHistoryEntry[]
+}
+
+/** A timesheet waiting for the signed-in user's decision. */
+export interface TimesheetSummary {
+  id: string
+  employee: EntityRef
+  weekStart: string
+  status: TimesheetStatus
+  submittedAt: string
+  totalSeconds: number
+}
+
+export interface TimesheetDetail {
+  timesheet: Timesheet
+  entries: TimeEntry[]
+  /** Whether the signed-in user can approve or reject it now. */
+  canDecide: boolean
 }
 
 /** An active project the signed-in employee is assigned to, i.e. can register time in. */
@@ -47,11 +91,18 @@ export interface TimerRequest {
   description: string
 }
 
+/**
+ * Timesheets are under the same root as entries: a change of an entry changes its week's total,
+ * and a timesheet decision changes whether its entries are editable.
+ */
 export const timeTrackingKeys = {
   all: ['timeTracking'] as const,
   projects: ['timeTracking', 'projects'] as const,
   entries: (from: string, to: string) => ['timeTracking', 'entries', from, to] as const,
   timer: ['timeTracking', 'timer'] as const,
+  timesheetWeek: (monday: string) => ['timeTracking', 'timesheets', 'week', monday] as const,
+  pendingTimesheets: ['timeTracking', 'timesheets', 'pending'] as const,
+  timesheet: (id: string) => ['timeTracking', 'timesheets', 'detail', id] as const,
 }
 
 export const timeTrackingApi = {
@@ -68,4 +119,13 @@ export const timeTrackingApi = {
   updateTimer: (request: TimerRequest) => api.put<TimeEntry>('/api/time-tracking/timer', request),
   /** Returns the resulting entries: one per day the timer ran on. */
   stopTimer: () => api.post<TimeEntry[]>('/api/time-tracking/timer/stop'),
+
+  /** The signed-in employee's week starting on `monday`. */
+  getTimesheetWeek: (monday: string) => api.get<Timesheet>(`/api/timesheets/week/${monday}`),
+  submitTimesheet: (monday: string) => api.post<Timesheet>(`/api/timesheets/week/${monday}/submit`),
+  getPendingTimesheets: () => api.get<TimesheetSummary[]>('/api/timesheets/pending'),
+  getTimesheet: (id: string) => api.get<TimesheetDetail>(`/api/timesheets/${id}`),
+  approveTimesheet: (id: string) => api.post<TimesheetDetail>(`/api/timesheets/${id}/approve`),
+  rejectTimesheet: (id: string, comment: string) =>
+    api.post<TimesheetDetail>(`/api/timesheets/${id}/reject`, { comment }),
 }

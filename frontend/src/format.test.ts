@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatTimestampDate, todayIsoDate } from './format'
+import { formatDate, formatTimestamp, formatTimestampDate, todayIsoDate } from './format'
 
 describe('formatDate', () => {
   it('formats ISO dates as dd.mm.yyyy', () => {
@@ -20,6 +20,16 @@ describe('formatTimestampDate', () => {
 
   it('shows a dash for missing timestamps', () => {
     expect(formatTimestampDate(null)).toBe('—')
+  })
+})
+
+describe('formatTimestamp', () => {
+  it('shows the date and time in Warsaw', () => {
+    expect(formatTimestamp('2026-03-14T23:30:00+00:00')).toBe('15.03.2026, 00:30')
+  })
+
+  it('shows a dash for missing timestamps', () => {
+    expect(formatTimestamp(undefined)).toBe('—')
   })
 })
 

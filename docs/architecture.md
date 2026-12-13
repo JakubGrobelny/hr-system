@@ -97,7 +97,9 @@ the application services check them:
 | Project: create | managers (role); the creator becomes the **owner** |
 | Project: edit, change status, hand over, assign members | the project's owner, or an administrator (e.g. when the owner has left) |
 | Time entry, timer | only the employee who registered it; other employees' entries are not visible (404) |
-| Timesheet, absence request: approve | the employee's direct manager or their active deputy, not the Manager role |
+| Timesheet: submit | only the employee; the timesheet is visible to the employee and their approvers, to anyone else it does not exist (404) |
+| Timesheet, absence request: approve or reject | the employee's **approver**: their direct manager from the organization structure while the manager is employed (not the Manager role); for an employee without one, HR. Nobody decides on their own requests (403). Deputies come with absences |
+| Notification | only its recipient (marking someone else's as read: 404) |
 
 #### Project lifecycle
 
@@ -126,6 +128,32 @@ can only be stopped), and it does not block its name for new projects of the cli
 - The **timer** is an entry without an end. Starting it while another timer runs stops that one
   first. When it is stopped after midnight, it is split into one entry per day.
 - An employee's entries cannot overlap; entries that only touch (09:00–10:00 and 10:00–11:00) can.
+
+#### Timesheet approval
+
+```mermaid
+stateDiagram-v2
+    [*] --> Submitted: submit
+    Submitted --> Approved: approve
+    Submitted --> Rejected: reject (comment required)
+    Rejected --> Submitted: submit again
+```
+
+- A **timesheet** is an employee's week, Monday to Sunday (by the entries' business days). It exists
+  from its first submission; until then the API shows the week without a status.
+- The current or a past week can be submitted, but not while a timer started in that week or
+  earlier is running: stopping it would still add time to the week.
+- Submitting **locks** the week: its entries cannot be added, changed, deleted or moved in or out.
+  A rejection unlocks it until it is submitted again; an approval is final.
+- The approver is determined when it is needed, from the current organization structure (see the
+  rights table above). If an employee moves to another manager, their waiting timesheets move too.
+  If nobody could approve a timesheet (no manager and no other HR employee), submitting it is
+  refused, since the week would stay locked for good.
+- **Notifications**: submitting notifies the approvers (the manager, or every HR employee), a
+  decision notifies the employee. They are stored in the `notifications` table in the same
+  transaction as the change they report, and the client polls them every 30 seconds.
+- Every status change is recorded in `timesheet_history` (who, when, comment) by a trigger. Weekly
+  totals come from the view `weekly_work_time` (finished entries only).
 
 ### 2.3 Request processing
 
@@ -213,6 +241,12 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | A time entry ends after it starts, on the same business day | `CHECK` `ck_time_entries_period` and `ck_time_entries_single_day` (the last instant of the entry falls on the Warsaw date of its start) |
 | A time entry's business day is derived from its start | stored generated column `work_date = (started_at AT TIME ZONE 'Europe/Warsaw')::date`, used by the weekly timesheet |
 | Time is registered only in active projects the employee is a member of; entries of archived projects are read-only | trigger `trg_time_entries_project_rules` (raises `check_violation`); it locks the project and membership rows `FOR SHARE`, so a concurrent status or membership change waits for the entry's transaction |
+| A timesheet covers a week starting on Monday; one per employee and week | `CHECK` `ck_timesheets_week_start_monday`, unique index `ix_timesheets_employee_id_week_start` |
+| Timesheet statuses change only along the workflow: new timesheets are submitted, a submitted one is approved or rejected, a rejected one is submitted again | PostgreSQL enum `timesheet_status`; trigger `trg_timesheets_workflow` (raises `check_violation` `ck_timesheets_status_transition`) |
+| Decision data match the status, a rejection has a comment, and nobody decides on their own timesheet | `CHECK` `ck_timesheets_decision`, `ck_timesheets_not_own_decision` |
+| Entries of a submitted or approved week cannot be added, changed or deleted, and a week cannot be submitted while a timer started in it (or earlier) runs | triggers `trg_time_entries_timesheet_lock` (`ck_time_entries_timesheet_locked`) and `trg_timesheets_workflow` (`ck_timesheets_no_running_timer`). A transaction-level advisory lock per employee and week, shared for entry changes and exclusive for submitting, serializes submitting against concurrent changes of the week's entries |
+| Every timesheet status change is recorded | trigger `trg_timesheets_history` inserts into `timesheet_history`; the application never writes to it |
+| A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types) |
 
 ### 2.5 Tests
 
@@ -270,7 +304,11 @@ src/
   `RequireAuth` redirect to the login page.
 - **Navigation** (`layout/navigation.ts`) is the single source of truth for modules: label, path,
   icon, required roles and milestone. It drives the menu, the dashboard tiles and the routes, so a
-  module's visibility rules are defined in one place.
+  module's visibility rules are defined in one place. "Do zatwierdzenia" is shown by the server's
+  approval summary (`isApprover`), not by a role, since approval rights come from the organization
+  structure.
+- Data changed by other people (notifications, the approval summary) is polled. A new notification
+  also refreshes the time tracking and approval queries, so an open page shows the new state.
 - **UI**: Mantine component library (forms, tables, dates, notifications), Polish user interface.
 
 ## 5. Deployment

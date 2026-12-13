@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Roles } from '../auth/roles'
 import { allModules, visibleNavigation } from './navigation'
 
-function visibleKeys(roles: string[]) {
-  return visibleNavigation(roles).flatMap((section) => section.items.map((item) => item.key))
+function visibleKeys(roles: string[], isApprover = false) {
+  return visibleNavigation({ roles, isApprover }).flatMap((section) => section.items.map((item) => item.key))
 }
 
 describe('visibleNavigation', () => {
@@ -18,16 +18,20 @@ describe('visibleNavigation', () => {
   })
 
   it('drops sections without visible items', () => {
-    const sections = visibleNavigation([Roles.Employee]).map((section) => section.label)
+    const sections = visibleNavigation({ roles: [Roles.Employee], isApprover: false }).map((section) => section.label)
 
     expect(sections).not.toContain('Kadry')
     expect(sections).not.toContain('Administracja')
   })
 
   it('shows role-specific modules to users holding the role', () => {
-    expect(visibleKeys([Roles.Employee, Roles.Manager])).toContain('approvals')
     expect(visibleKeys([Roles.Employee, Roles.Hr])).toEqual(expect.arrayContaining(['hr', 'reports']))
     expect(visibleKeys([Roles.Employee, Roles.Admin])).toEqual(expect.arrayContaining(['adminUsers', 'adminPeriods']))
+  })
+
+  it('shows approvals to approvers, whatever their roles', () => {
+    expect(visibleKeys([Roles.Employee], true)).toContain('approvals')
+    expect(visibleKeys([Roles.Employee, Roles.Manager], false)).not.toContain('approvals')
   })
 
   it('defines unique keys and paths', () => {

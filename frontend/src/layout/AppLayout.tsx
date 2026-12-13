@@ -1,4 +1,16 @@
-import { AppShell, Avatar, Burger, Group, Menu, NavLink, ScrollArea, Text, Title, UnstyledButton } from '@mantine/core'
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Burger,
+  Group,
+  Menu,
+  NavLink,
+  ScrollArea,
+  Text,
+  Title,
+  UnstyledButton,
+} from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { notifications } from '@mantine/notifications'
 import { IconChevronDown, IconLogout } from '@tabler/icons-react'
@@ -6,18 +18,23 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 import { getErrorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
+import { useApprovalSummary } from '../features/approvals/api'
+import { NotificationBell } from '../features/notifications/NotificationBell'
 import type { LoginLocationState } from '../pages/LoginPage'
-import { visibleNavigation } from './navigation'
+import { visibleNavigation, type ModuleKey } from './navigation'
 
 export function AppLayout() {
   const [navbarOpened, { toggle: toggleNavbar, close: closeNavbar }] = useDisclosure()
   const { user, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+  const approvals = useApprovalSummary()
 
   if (!user) return null
 
-  const sections = visibleNavigation(user.roles)
+  const sections = visibleNavigation({ roles: user.roles, isApprover: approvals.data?.isApprover ?? false })
+  /** Counts of things waiting for the user, shown next to the menu items. */
+  const counts: Partial<Record<ModuleKey, number>> = { approvals: approvals.data?.pendingTimesheets }
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`)
 
@@ -47,30 +64,33 @@ export function AppLayout() {
             </UnstyledButton>
           </Group>
 
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <UnstyledButton aria-label="Menu użytkownika">
-                <Group gap="xs">
-                  <Avatar color="blue" radius="xl" size="sm">
-                    {user.firstName[0]}
-                    {user.lastName[0]}
-                  </Avatar>
-                  <Text size="sm" fw={500} visibleFrom="xs">
-                    {user.firstName} {user.lastName}
-                  </Text>
-                  <IconChevronDown size={14} />
-                </Group>
-              </UnstyledButton>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>{user.email}</Menu.Label>
-              <Menu.Label>{user.roles.map(roleLabel).join(', ')}</Menu.Label>
-              <Menu.Divider />
-              <Menu.Item leftSection={<IconLogout size={16} />} onClick={handleLogout}>
-                Wyloguj
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Group gap="sm">
+            <NotificationBell />
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <UnstyledButton aria-label="Menu użytkownika">
+                  <Group gap="xs">
+                    <Avatar color="blue" radius="xl" size="sm">
+                      {user.firstName[0]}
+                      {user.lastName[0]}
+                    </Avatar>
+                    <Text size="sm" fw={500} visibleFrom="xs">
+                      {user.firstName} {user.lastName}
+                    </Text>
+                    <IconChevronDown size={14} />
+                  </Group>
+                </UnstyledButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{user.email}</Menu.Label>
+                <Menu.Label>{user.roles.map(roleLabel).join(', ')}</Menu.Label>
+                <Menu.Divider />
+                <Menu.Item leftSection={<IconLogout size={16} />} onClick={handleLogout}>
+                  Wyloguj
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
 
@@ -89,6 +109,13 @@ export function AppLayout() {
                     to={item.path}
                     label={item.label}
                     leftSection={<item.icon size={18} stroke={1.6} />}
+                    rightSection={
+                      counts[item.key] ? (
+                        <Badge size="sm" circle aria-label={`Oczekujące: ${counts[item.key]}`}>
+                          {counts[item.key]}
+                        </Badge>
+                      ) : undefined
+                    }
                     active={isActive(item.path)}
                     onClick={closeNavbar}
                   />
