@@ -72,6 +72,24 @@ internal static class HttpClientExtensions
     public static Task<HttpResponseMessage> AddProjectMembersAsync(this HttpClient client, Guid projectId, params Guid[] employeeIds) =>
         client.PostAsJsonAsync($"/api/projects/{projectId}/members", new { employeeIds });
 
+    public static Task<HttpResponseMessage> PostTimeEntryAsync(
+        this HttpClient client, Guid projectId, DateOnly date, TimeOnly start, TimeOnly end, string description = "Implementacja") =>
+        client.PostAsJsonAsync("/api/time-tracking/entries", new
+        {
+            projectId,
+            description,
+            date,
+            startTime = start,
+            endTime = end,
+        });
+
+    public static async Task<TimeEntry> CreateTimeEntryAsync(
+        this HttpClient client, Guid projectId, DateOnly date, TimeOnly start, TimeOnly end, string description = "Implementacja") =>
+        await (await client.PostTimeEntryAsync(projectId, date, start, end, description)).ReadAsAsync<TimeEntry>();
+
+    public static Task<HttpResponseMessage> StartTimerAsync(this HttpClient client, Guid projectId, string description = "Spotkanie") =>
+        client.PostAsJsonAsync("/api/time-tracking/timer/start", new { projectId, description });
+
     /// <summary>Creates an employee through the HR API; the client must be signed in as HR.</summary>
     public static async Task<EmployeeRecord> CreateEmployeeAsync(
         this HttpClient client,

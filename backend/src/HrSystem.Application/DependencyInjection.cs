@@ -1,6 +1,7 @@
 using HrSystem.Application.Employees;
 using HrSystem.Application.Organization;
 using HrSystem.Application.Projects;
+using HrSystem.Application.TimeTracking;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HrSystem.Application;
@@ -19,6 +20,9 @@ public static class DependencyInjection
         services.AddScoped<PositionService>();
         services.AddScoped<ClientService>();
         services.AddScoped<ProjectService>();
+        services.AddScoped<TimeEntryRules>();
+        services.AddScoped<TimeEntryService>();
+        services.AddScoped<TimerService>();
 
         return services;
     }

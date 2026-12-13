@@ -3,7 +3,9 @@ using HrSystem.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using DomainEmployee = HrSystem.Domain.Employees.Employee;
 
 namespace HrSystem.Api.Tests.Infrastructure;
@@ -23,6 +25,9 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
     public const string Password = "Test123!";
 
     private string? _connectionString;
+
+    /// <summary>The API's clock; tests of time-dependent features move it forward.</summary>
+    public TestClock Clock { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -81,5 +86,11 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.UseSetting("Seed:AdminPassword", Password);
         builder.UseSetting("Seed:DemoUsers", "true");
         builder.UseSetting("Seed:DemoUsersPassword", Password);
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+        });
     }
 }

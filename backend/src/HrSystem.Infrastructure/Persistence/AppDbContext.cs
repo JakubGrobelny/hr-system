@@ -3,6 +3,7 @@ using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
+using HrSystem.Domain.TimeTracking;
 using HrSystem.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -30,6 +31,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
 
     public DbSet<Project> Projects => Set<Project>();
 
+    public DbSet<TimeEntry> TimeEntries => Set<TimeEntry>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ApplyAuditTimestamps();
@@ -47,6 +50,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
         base.OnModelCreating(builder);
 
         builder.HasCollation(CaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
+
+        // Lets GiST indexes compare plain values (uuid with =), needed by exclusion constraints
+        // that combine an id with a time range.
+        builder.HasPostgresExtension("btree_gist");
 
         // Shorter, schema-friendly names for the ASP.NET Core Identity tables.
         builder.Entity<ApplicationUser>().ToTable("users");

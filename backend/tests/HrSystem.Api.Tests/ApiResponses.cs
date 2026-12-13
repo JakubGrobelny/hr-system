@@ -44,6 +44,22 @@ internal sealed record Project(
     bool CanManage,
     Employee[] Members);
 
+internal sealed record TimeTrackingProject(Guid Id, string Name, Ref Client);
+
+internal sealed record TimeEntry(
+    Guid Id,
+    Ref Project,
+    Ref Client,
+    string Description,
+    DateOnly Date,
+    TimeOnly StartTime,
+    TimeOnly? EndTime,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    int? DurationSeconds,
+    bool IsEditable,
+    bool IsRunning);
+
 internal sealed record UserSummary(Guid Id, string Email, Guid EmployeeId, string FullName, string[] Roles, bool IsLockedOut);
 
 internal sealed record Problem(string? Title, int? Status, string? Detail);

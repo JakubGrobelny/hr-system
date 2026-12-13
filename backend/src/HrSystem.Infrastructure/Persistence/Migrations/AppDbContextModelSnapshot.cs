@@ -23,6 +23,7 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "project_status", new[] { "active", "archived", "closed" });
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("HrSystem.Domain.Employees.Employee", b =>
@@ -305,6 +306,72 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_project_members_employee_id");
 
                     b.ToTable("project_members", (string)null);
+                });
+
+            modelBuilder.Entity("HrSystem.Domain.TimeTracking.TimeEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly>("WorkDate")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("date")
+                        .HasColumnName("work_date")
+                        .HasComputedColumnSql("((started_at) AT TIME ZONE 'Europe/Warsaw')::date", true);
+
+                    b.HasKey("Id")
+                        .HasName("pk_time_entries");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_time_entries_project_id");
+
+                    b.HasIndex("EmployeeId", "WorkDate")
+                        .HasDatabaseName("ix_time_entries_employee_id_work_date");
+
+                    b.HasIndex(new[] { "EmployeeId" }, "ix_time_entries_running")
+                        .HasDatabaseName("ix_time_entries_running")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("time_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_time_entries_description_not_blank", "btrim(description) <> ''");
+
+                            t.HasCheckConstraint("ck_time_entries_period", "ended_at IS NULL OR ended_at > started_at");
+
+                            t.HasCheckConstraint("ck_time_entries_single_day", "ended_at IS NULL OR ((ended_at - interval '1 microsecond') AT TIME ZONE 'Europe/Warsaw')::date = ((started_at) AT TIME ZONE 'Europe/Warsaw')::date");
+                        });
                 });
 
             modelBuilder.Entity("HrSystem.Infrastructure.Identity.ApplicationUser", b =>
@@ -623,6 +690,27 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_project_members_projects_project_id");
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("HrSystem.Domain.TimeTracking.TimeEntry", b =>
+                {
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_time_entries_employees_employee_id");
+
+                    b.HasOne("HrSystem.Domain.Projects.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_time_entries_projects_project_id");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("HrSystem.Infrastructure.Identity.ApplicationUser", b =>

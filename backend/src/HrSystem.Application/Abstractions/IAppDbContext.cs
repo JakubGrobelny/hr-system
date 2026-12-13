@@ -1,7 +1,9 @@
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Organization;
 using HrSystem.Domain.Projects;
+using HrSystem.Domain.TimeTracking;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace HrSystem.Application.Abstractions;
 
@@ -20,6 +22,14 @@ public interface IAppDbContext
     DbSet<Client> Clients { get; }
 
     DbSet<Project> Projects { get; }
+
+    DbSet<TimeEntry> TimeEntries { get; }
+
+    /// <summary>
+    /// Database operations beyond the sets, e.g. an explicit transaction when one use case needs
+    /// several <see cref="SaveChangesAsync"/> calls to succeed or fail together.
+    /// </summary>
+    DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
