@@ -20,7 +20,10 @@ export interface TimeEntry {
   endedAt: string | null
   /** Null while the timer is running. */
   durationSeconds: number | null
-  /** False for entries of an archived project and of a week whose timesheet is submitted or approved. */
+  /**
+   * False for entries of an archived project, of a closed settlement period, and of a week whose
+   * timesheet is submitted or approved.
+   */
   isEditable: boolean
   isRunning: boolean
 }

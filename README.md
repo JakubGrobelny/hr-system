@@ -18,10 +18,12 @@ See [docs/architecture.md](docs/architecture.md) for a description of the archit
 ```
 backend/                     ASP.NET Core solution (HrSystem.slnx)
   src/HrSystem.Domain/         entities and business rules (no dependencies)
+  src/HrSystem.LaborLaw/       F# library: Polish public holidays and working time norms
   src/HrSystem.Application/    use cases (application services), DTOs, abstractions
   src/HrSystem.Infrastructure/ EF Core + PostgreSQL, ASP.NET Core Identity, migrations, seeding
   src/HrSystem.Api/            REST controllers, authentication/authorization, error handling
   tests/HrSystem.Api.Tests/    integration tests of the HTTP API and the database (PostgreSQL)
+  tests/HrSystem.LaborLaw.Tests/ F# unit and property-based tests (FsCheck) of the labour law library
 frontend/                    React single-page application
 docs/                        technical documentation
 docker-compose.yml           full local environment
@@ -100,7 +102,7 @@ docker compose exec -T db pg_restore -U hr -d hr_system --clean --if-exists < ba
 ### Tests and checks
 
 ```bash
-cd backend && dotnet test                         # API and database integration tests
+cd backend && dotnet test                         # API and database integration tests, F# library tests
 cd frontend && npm test && npm run lint && npm run typecheck
 ```
 

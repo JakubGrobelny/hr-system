@@ -10,6 +10,7 @@ import { EmployeeProfilePage } from './features/organization/EmployeeProfilePage
 import { OrganizationPage } from './features/organization/OrganizationPage'
 import { ProjectDetailPage } from './features/projects/ProjectDetailPage'
 import { ProjectsPage } from './features/projects/ProjectsPage'
+import { SettlementPeriodsPage } from './features/settlementPeriods/SettlementPeriodsPage'
 import { TimeTrackingPage } from './features/timeTracking/TimeTrackingPage'
 import { AppLayout } from './layout/AppLayout'
 import { allModules, type ModuleKey } from './layout/navigation'
@@ -28,6 +29,7 @@ const pages: Partial<Record<ModuleKey, ReactNode>> = {
   projects: <ProjectsPage />,
   hr: <HrPage />,
   adminUsers: <UsersPage />,
+  adminPeriods: <SettlementPeriodsPage />,
 }
 
 /** Pages below a module's main page; they are visible to everyone who can open the module. */

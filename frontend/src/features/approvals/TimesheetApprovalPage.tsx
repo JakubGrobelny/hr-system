@@ -9,11 +9,13 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Field } from '../../components/Field'
 import { formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { useCalendarDays } from '../calendar/api'
+import { CalendarDayBadges } from '../calendar/CalendarDayBadges'
 import { EmployeeLink } from '../organization/EmployeeTable'
 import { timeTrackingApi, timeTrackingKeys, type TimesheetDetail } from '../timeTracking/api'
 import { TimesheetHistory } from '../timeTracking/TimesheetHistory'
 import { timesheetStatusColors, timesheetStatusLabels } from '../timeTracking/timesheetStatus'
-import { formatDuration, formatWeekRange } from '../timeTracking/week'
+import { addDays, formatDuration, formatWeekRange } from '../timeTracking/week'
 import { WeekEntriesTable } from '../timeTracking/WeekEntriesTable'
 import { approvalKeys } from './api'
 import { approvalsPath } from './paths'
@@ -43,6 +45,7 @@ function TimesheetReview({ detail }: { detail: TimesheetDetail }) {
   const navigate = useNavigate()
   const [approving, setApproving] = useState(false)
   const [rejecting, setRejecting] = useState(false)
+  const calendar = useCalendarDays(timesheet.weekStart, addDays(timesheet.weekStart, 6))
 
   const invalidates = [timeTrackingKeys.all, approvalKeys.all]
   const backToList = () => navigate(approvalsPath)
@@ -109,7 +112,11 @@ function TimesheetReview({ detail }: { detail: TimesheetDetail }) {
       </Card>
 
       <Card withBorder radius="md" p={0}>
-        <WeekEntriesTable monday={timesheet.weekStart} entries={entries} />
+        <WeekEntriesTable
+          monday={timesheet.weekStart}
+          entries={entries}
+          dayBadges={(day) => <CalendarDayBadges day={calendar.data?.get(day)} />}
+        />
       </Card>
 
       <Card withBorder radius="md">

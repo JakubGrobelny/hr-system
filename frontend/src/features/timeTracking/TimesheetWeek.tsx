@@ -17,6 +17,8 @@ import { useNotifyingMutation } from '../../api/useNotifyingMutation'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { formatDate, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { useCalendarDays } from '../calendar/api'
+import { CalendarDayBadges } from '../calendar/CalendarDayBadges'
 import { timeTrackingApi, timeTrackingKeys, type TimeEntry, type Timesheet } from './api'
 import { TimeEntryFormModal, type NewEntryDefaults } from './TimeEntryFormModal'
 import { TimesheetHistory } from './TimesheetHistory'
@@ -31,6 +33,7 @@ import {
   suggestEntryTimes,
   sumDurations,
   timeRange,
+  weekDays,
 } from './week'
 import { WeekEntriesTable } from './WeekEntriesTable'
 
@@ -60,10 +63,13 @@ export function TimesheetWeek() {
   })
   const projects = useQuery({ queryKey: timeTrackingKeys.projects, queryFn: timeTrackingApi.getProjects })
   const timer = useQuery({ queryKey: timeTrackingKeys.timer, queryFn: timeTrackingApi.getTimer })
+  const calendar = useCalendarDays(monday, sunday)
 
   // The previous week's timesheet is kept while this one loads; its status must not be shown here.
   const timesheet = timesheetQuery.data?.weekStart === monday ? timesheetQuery.data : undefined
   const locked = isWeekLocked(timesheet?.status)
+  const isDayClosed = (day: string) => calendar.data?.get(day)?.isPeriodClosed ?? false
+  const closedDays = weekDays(monday).filter(isDayClosed).length
 
   const [form, setForm] = useState<FormState | null>(null)
   const [deleting, setDeleting] = useState<TimeEntry | null>(null)
@@ -105,18 +111,21 @@ export function TimesheetWeek() {
   // Time can be registered again only in projects that still accept it.
   const canResume = (entry: TimeEntry) => projects.data?.some((project) => project.id === entry.project.id) ?? false
 
-  const availability = timesheet
-    ? submitAvailability({
-        monday,
-        currentMonday,
-        status: timesheet.status,
-        runningTimerDate: timer.data?.date ?? null,
-      })
-    : ({ kind: 'hidden' } as const)
+  const availability =
+    timesheet && calendar.data
+      ? submitAvailability({
+          monday,
+          currentMonday,
+          status: timesheet.status,
+          weekClosed: isDayClosed(monday) && isDayClosed(sunday),
+          runningTimerDate: timer.data?.date ?? null,
+        })
+      : ({ kind: 'hidden' } as const)
   const weekTotal = entries.data ? sumDurations(entries.data) : 0
 
   const dayActions = (day: string, dayEntries: TimeEntry[]) =>
-    !locked && (
+    !locked &&
+    !isDayClosed(day) && (
       <Tooltip label="Dodaj wpis">
         <ActionIcon
           variant="subtle"
@@ -147,9 +156,11 @@ export function TimesheetWeek() {
       return (
         <Tooltip
           label={
-            locked
-              ? 'Timesheet tego tygodnia został wysłany – wpis jest tylko do odczytu.'
-              : 'Projekt jest zarchiwizowany – wpis jest tylko do odczytu.'
+            isDayClosed(entry.date)
+              ? 'Okres rozliczeniowy jest zamknięty – wpis jest tylko do odczytu.'
+              : locked
+                ? 'Timesheet tego tygodnia został wysłany – wpis jest tylko do odczytu.'
+                : 'Projekt jest zarchiwizowany – wpis jest tylko do odczytu.'
           }
         >
           <ThemeIcon variant="transparent" color="gray" size="sm">
@@ -247,12 +258,23 @@ export function TimesheetWeek() {
 
       {timesheet && <TimesheetStatusAlert timesheet={timesheet} />}
 
+      {closedDays > 0 && (
+        <Box px="md" pb="md">
+          <Alert color="gray" icon={<IconLock size={16} />}>
+            {closedDays === 7
+              ? 'Okres rozliczeniowy obejmujący ten tydzień został zamknięty. Wpisy są tylko do odczytu.'
+              : 'Część tygodnia należy do zamkniętego okresu rozliczeniowego. Wpisów z tych dni nie można zmieniać.'}
+          </Alert>
+        </Box>
+      )}
+
       <QueryState query={entries}>
         {(data) => (
           <WeekEntriesTable
             monday={monday}
             entries={data}
             today={today}
+            dayBadges={(day) => <CalendarDayBadges day={calendar.data?.get(day)} />}
             dayActions={dayActions}
             entryActions={entryActions}
           />

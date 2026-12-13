@@ -10,6 +10,8 @@ interface WeekEntriesTableProps {
   entries: readonly TimeEntry[]
   /** The day marked "Dziś". */
   today?: string
+  /** Badges next to a day's name, e.g. a public holiday. */
+  dayBadges?: (day: string) => ReactNode
   /** Buttons in a day's header row, e.g. to add an entry. */
   dayActions?: (day: string, dayEntries: TimeEntry[]) => ReactNode
   /** Buttons of an entry's row; without them (and `dayActions`) the table is read-only. */
@@ -17,7 +19,7 @@ interface WeekEntriesTableProps {
 }
 
 /** A week's time entries grouped by day, Monday to Sunday, with the daily totals. */
-export function WeekEntriesTable({ monday, entries, today, dayActions, entryActions }: WeekEntriesTableProps) {
+export function WeekEntriesTable({ monday, entries, today, dayBadges, dayActions, entryActions }: WeekEntriesTableProps) {
   const hasActions = dayActions !== undefined || entryActions !== undefined
 
   return (
@@ -50,6 +52,7 @@ export function WeekEntriesTable({ monday, entries, today, dayActions, entryActi
                           Dziś
                         </Badge>
                       )}
+                      {dayBadges?.(day)}
                     </Group>
                   </Table.Td>
                   <Table.Td ta="right">

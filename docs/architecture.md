@@ -54,11 +54,13 @@ flowchart LR
     Api --> Infrastructure[HrSystem.Infrastructure]
     Infrastructure --> Application
     Application --> Domain[HrSystem.Domain]
+    Application --> LaborLaw[HrSystem.LaborLaw<br/>F#]
 ```
 
 | Project            | Responsibility | Key elements |
 |--------------------|----------------|--------------|
 | **Domain**         | Business entities and rules that must always hold. No external dependencies. | `Entity` (GUID v7 ids), `IAuditableEntity`, `DomainException`, `Employee` |
+| **LaborLaw** (F#)  | Polish labour law as pure functions of dates: no state, database or clock. Its public API is designed for C# callers (static members on classes, records with `IReadOnlyList`). | `PolishCalendar` (public holidays incl. Easter-based ones, working days), `WorkingTime` (working time norm of a period, art. 130 KP) |
 | **Application**    | Use cases of the system, expressed as application services per module. Defines the abstractions it needs from the outside world. | `IAppDbContext`, `ICurrentUser`, `EmployeeService`, DTOs, `Roles`, `NotFoundException`, `ForbiddenAccessException` |
 | **Infrastructure** | Implementation of the abstractions: persistence, identity, seeding. | `AppDbContext` (EF Core + Npgsql), entity configurations, migrations, `ApplicationUser`, `UserAdministrationService`, `DatabaseInitializer` |
 | **Api**            | HTTP entry point: routing, (de)serialization, authentication, authorization, mapping exceptions to HTTP responses. | Controllers, `CurrentUser`, `Policies`, `GlobalExceptionHandler`, `Program.cs` |
@@ -100,6 +102,7 @@ the application services check them:
 | Timesheet: submit | only the employee; the timesheet is visible to the employee and their approvers, to anyone else it does not exist (404) |
 | Timesheet, absence request: approve or reject | the employee's **approver**: their direct manager from the organization structure while the manager is employed (not the Manager role); for an employee without one, HR. Nobody decides on their own requests (403). Deputies come with absences |
 | Notification | only its recipient (marking someone else's as read: 404) |
+| Settlement period: close | administrators (role) |
 
 #### Project lifecycle
 
@@ -154,6 +157,26 @@ stateDiagram-v2
   transaction as the change they report, and the client polls them every 30 seconds.
 - Every status change is recorded in `timesheet_history` (who, when, comment) by a trigger. Weekly
   totals come from the view `weekly_work_time` (finished entries only).
+
+#### Settlement periods
+
+- A **settlement period** is a calendar month. Its **working time norm** for a full-time employee
+  comes from the F# library `HrSystem.LaborLaw` (art. 130 of the Labour Code): 8 hours for every
+  day from Monday to Friday, minus 8 hours for every public holiday that does not fall on a Sunday.
+  A Saturday holiday therefore lowers the norm even though every weekday stays a working day
+  (August 2026: 21 working days, 160 hours). Part-time norms are not supported yet.
+- The public holidays follow the Act of 18 January 1951 with its amendments: Epiphany since 2011,
+  Christmas Eve since 2025. Easter is computed with the Meeus/Jones/Butcher algorithm, and Easter
+  Monday, Pentecost and Corpus Christi are derived from it.
+- An administrator **closes** a month once it has ended. Closing is final and is refused while a
+  timer started in the month or earlier is running, or a timesheet of a week overlapping the month
+  waits for a decision: either would change the month after it was closed.
+- After closing, the month's time entries cannot be added, changed, deleted or moved in or out. A
+  timesheet whose whole week lies in closed months cannot be submitted (its entries could not be
+  corrected after a rejection anyway). A week that only starts or ends in a closed month can still
+  be submitted: the entries of its closed days are locked anyway.
+- `GET /api/calendar/days` gives every signed-in user the working days, holidays and closed days of
+  a range (at most 366 days); the time tracking week shows them as badges.
 
 ### 2.3 Request processing
 
@@ -247,6 +270,9 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | Entries of a submitted or approved week cannot be added, changed or deleted, and a week cannot be submitted while a timer started in it (or earlier) runs | triggers `trg_time_entries_timesheet_lock` (`ck_time_entries_timesheet_locked`) and `trg_timesheets_workflow` (`ck_timesheets_no_running_timer`). A transaction-level advisory lock per employee and week, shared for entry changes and exclusive for submitting, serializes submitting against concurrent changes of the week's entries |
 | Every timesheet status change is recorded | trigger `trg_timesheets_history` inserts into `timesheet_history`; the application never writes to it |
 | A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types) |
+| A closed settlement period is a whole calendar month, and periods do not overlap (no month is closed twice) | `CHECK` `ck_closed_periods_calendar_month`; exclusion constraint `ex_closed_periods_no_overlap` (`EXCLUDE USING gist (daterange(start_date, end_date, '[]') WITH &&)`) |
+| Closing is final, and waits until no timer started in or before the period runs and no timesheet of its weeks waits for a decision | trigger `trg_closed_periods_check` (`ck_closed_periods_final` for UPDATE, DELETE and TRUNCATE; `ck_closed_periods_no_running_timer`, `ck_closed_periods_no_pending_timesheet`) |
+| Time entries of a closed period cannot be added, changed, deleted or moved in or out; a timesheet whose whole week lies in closed periods cannot change | triggers `trg_time_entries_closed_period` (`ck_time_entries_period_closed`) and `trg_timesheets_workflow` (`ck_timesheets_period_closed`). A transaction-level advisory lock per month, shared for entry and timesheet changes and exclusive for closing, serializes closing against concurrent changes. Months are always locked before timesheet weeks (the closed-period trigger runs first, as triggers fire in name order), so the two kinds of locks cannot deadlock |
 
 ### 2.5 Tests
 
@@ -265,6 +291,10 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
   asserts that PostgreSQL rejected a change with a given SQLSTATE and constraint name.
 - Time-dependent features (the timer) use the factory's `TestClock`, which replaces the API's
   `TimeProvider`. It only moves forward, so sign-in cookies stay valid.
+- `HrSystem.LaborLaw.Tests` (F#, xUnit + [FsCheck](https://fscheck.github.io/FsCheck/)) checks the
+  labour law library against known dates and norms, and with properties over random years and
+  periods: norms add up over adjacent periods, a week without holidays has 40 hours, a Saturday
+  holiday lowers the norm but not the working days.
 
 The EF Core in-memory provider is deliberately not used, because it ignores constraints, transactions
 and SQL translation, so it would hide exactly the errors these tests are meant to catch.
