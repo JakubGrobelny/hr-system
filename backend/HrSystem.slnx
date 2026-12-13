@@ -4,8 +4,10 @@
     <Project Path="src/HrSystem.Application/HrSystem.Application.csproj" />
     <Project Path="src/HrSystem.Domain/HrSystem.Domain.csproj" />
     <Project Path="src/HrSystem.Infrastructure/HrSystem.Infrastructure.csproj" />
+    <Project Path="src/HrSystem.LaborLaw/HrSystem.LaborLaw.fsproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HrSystem.Api.Tests/HrSystem.Api.Tests.csproj" />
+    <Project Path="tests/HrSystem.LaborLaw.Tests/HrSystem.LaborLaw.Tests.fsproj" />
   </Folder>
 </Solution>

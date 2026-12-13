@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Calculations from Polish labour law: public holidays, working days and the working time norm.
+    Pure functions without dependencies on the rest of the system; the public API uses only .NET
+    types (DateOnly, IReadOnlyList, records), so C# calls it like any other library.
+  -->
+
+  <PropertyGroup>
+    <!-- FSharp.Core comes from Directory.Packages.props, like every other package. -->
+    <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Easter.fs" />
+    <Compile Include="PublicHolidays.fs" />
+    <Compile Include="WorkingTime.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+
+</Project>
