@@ -45,7 +45,7 @@ const archive: StatusAction = {
   target: 'Archived',
   label: 'Archiwizuj',
   description:
-    'Zarchiwizowany projekt jest tylko do odczytu: nie można zmieniać jego danych ani członków. Jego nazwę można nadać nowemu projektowi tego klienta.',
+    'Zarchiwizowany projekt jest tylko do odczytu: nie można zmieniać jego danych, członków ani wpisów czasu pracy. Jego nazwę można nadać nowemu projektowi tego klienta.',
   color: 'red',
 }
 

@@ -1,5 +1,6 @@
 import { api, withQuery } from '../../api/client'
 import type { Employee, EntityRef } from '../employees/api'
+import { timeTrackingKeys } from '../timeTracking/api'
 
 /** Lifecycle of a project; see `projectStatus.ts`. */
 export type ProjectStatus = 'Active' | 'Closed' | 'Archived'
@@ -67,8 +68,11 @@ export const clientKeys = {
   all: ['clients'] as const,
 }
 
-/** Project and client changes show in both lists (client names, project counters). */
-export const projectQueries = [projectKeys.all, clientKeys.all]
+/**
+ * Project and client changes show in both lists (client names, project counters) and in time
+ * tracking (the projects one can register time in, names on entries).
+ */
+export const projectQueries = [projectKeys.all, clientKeys.all, timeTrackingKeys.all]
 
 export const projectsApi = {
   search: (filters: ProjectSearch) => api.get<ProjectSummary[]>(withQuery('/api/projects', { ...filters })),

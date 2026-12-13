@@ -96,6 +96,7 @@ the application services check them:
 | Client | managers (role) |
 | Project: create | managers (role); the creator becomes the **owner** |
 | Project: edit, change status, hand over, assign members | the project's owner, or an administrator (e.g. when the owner has left) |
+| Time entry, timer | only the employee who registered it; other employees' entries are not visible (404) |
 | Timesheet, absence request: approve | the employee's direct manager or their active deputy, not the Manager role |
 
 #### Project lifecycle
@@ -110,9 +111,21 @@ stateDiagram-v2
     Archived --> Closed: restore
 ```
 
-Only members of an **active** project can register new time entries in it. A closed project can be
-reopened. An archived project is read-only: its data and members cannot change, and it does not
-block its name for new projects of the client.
+Only members of an **active** project can register new time entries in it. Entries already
+registered in a closed project stay editable, and a closed project can be reopened. An archived
+project is read-only: its data, members and time entries cannot change (a timer still running in it
+can only be stopped), and it does not block its name for new projects of the client.
+
+#### Time tracking
+
+- An entry belongs to one business day (Europe/Warsaw): it is stored as two instants
+  (`started_at`, `ended_at`), and the API shows it as a date with start and end times. An end of
+  00:00 means midnight at the end of the day. On the days the clocks change, the entry lasts as long
+  as it really did (01:00–04:00 on 25 October is 4 hours), and a time skipped by the clocks (02:30
+  on the last Sunday of March) is rejected.
+- The **timer** is an entry without an end. Starting it while another timer runs stops that one
+  first. When it is stopped after midnight, it is split into one entry per day.
+- An employee's entries cannot overlap; entries that only touch (09:00–10:00 and 10:00–11:00) can.
 
 ### 2.3 Request processing
 
@@ -196,6 +209,10 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | No cycles in the reporting chain (A → B → A) | trigger `trg_employees_manager_hierarchy`: a recursive CTE walks up from the new manager; a transaction-level advisory lock serializes hierarchy changes so concurrent updates cannot create a cycle together |
 | Teams, positions and managers referenced by employees cannot be deleted | foreign keys with `ON DELETE RESTRICT` |
 | One account per employee, unique e-mail | unique indexes `ix_users_employee_id`, `ix_employees_email` |
+| An employee's time entries do not overlap, and at most one timer runs | exclusion constraint `ex_time_entries_no_overlap`: `EXCLUDE USING gist (employee_id WITH =, tstzrange(started_at, ended_at) WITH &&)` (extension `btree_gist`); a running timer has no end, so its range is unbounded and overlaps any other timer |
+| A time entry ends after it starts, on the same business day | `CHECK` `ck_time_entries_period` and `ck_time_entries_single_day` (the last instant of the entry falls on the Warsaw date of its start) |
+| A time entry's business day is derived from its start | stored generated column `work_date = (started_at AT TIME ZONE 'Europe/Warsaw')::date`, used by the weekly timesheet |
+| Time is registered only in active projects the employee is a member of; entries of archived projects are read-only | trigger `trg_time_entries_project_rules` (raises `check_violation`); it locks the project and membership rows `FOR SHARE`, so a concurrent status or membership change waits for the entry's transaction |
 
 ### 2.5 Tests
 
@@ -209,9 +226,11 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 - API tests (`AuthTests`, `EmployeesTests`, …) send HTTP requests with a session cookie and check
   status codes, problem details and JSON contracts.
 - Database tests (`Persistence/`) check what only PostgreSQL can show: all migrations apply and match
-  the EF Core model, and integrity rules (unique indexes, foreign keys, and later CHECK and exclusion
-  constraints and triggers) are enforced by the database itself. `DatabaseAssert.RejectsAsync`
+  the EF Core model, and integrity rules (unique indexes, foreign keys, CHECK and exclusion
+  constraints, triggers) are enforced by the database itself. `DatabaseAssert.RejectsAsync`
   asserts that PostgreSQL rejected a change with a given SQLSTATE and constraint name.
+- Time-dependent features (the timer) use the factory's `TestClock`, which replaces the API's
+  `TimeProvider`. It only moves forward, so sign-in cookies stay valid.
 
 The EF Core in-memory provider is deliberately not used, because it ignores constraints, transactions
 and SQL translation, so it would hide exactly the errors these tests are meant to catch.

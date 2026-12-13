@@ -8,6 +8,7 @@ import { EmployeeProfilePage } from './features/organization/EmployeeProfilePage
 import { OrganizationPage } from './features/organization/OrganizationPage'
 import { ProjectDetailPage } from './features/projects/ProjectDetailPage'
 import { ProjectsPage } from './features/projects/ProjectsPage'
+import { TimeTrackingPage } from './features/timeTracking/TimeTrackingPage'
 import { AppLayout } from './layout/AppLayout'
 import { allModules, type ModuleKey } from './layout/navigation'
 import { DashboardPage } from './pages/DashboardPage'
@@ -19,6 +20,7 @@ import { RouteErrorPage } from './pages/RouteErrorPage'
 /** Pages implemented so far; remaining modules render a placeholder until their milestone. */
 const pages: Partial<Record<ModuleKey, ReactNode>> = {
   dashboard: <DashboardPage />,
+  timeTracking: <TimeTrackingPage />,
   organization: <OrganizationPage />,
   projects: <ProjectsPage />,
   hr: <HrPage />,
