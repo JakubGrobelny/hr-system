@@ -4,7 +4,12 @@ using HrSystem.Domain.Employees;
 
 namespace HrSystem.Application.Employees;
 
-/// <summary>Employee record as managed by HR: the public profile plus the employment period.</summary>
+/// <summary>
+/// Employee record as managed by HR: the public profile plus the employment period and what the
+/// annual leave depends on.
+/// </summary>
+/// <param name="PriorSeniorityMonths">Months of earlier work and education counted towards seniority.</param>
+/// <param name="IsFirstJob">The employee's first job: leave accrues monthly in the year they were hired.</param>
 public sealed record EmployeeHrDto(
     Guid Id,
     string FirstName,
@@ -15,7 +20,9 @@ public sealed record EmployeeHrDto(
     EntityRef? Position,
     EntityRef? Manager,
     DateOnly HireDate,
-    DateOnly? EmploymentEndDate)
+    DateOnly? EmploymentEndDate,
+    int PriorSeniorityMonths,
+    bool IsFirstJob)
 {
     public static Expression<Func<Employee, EmployeeHrDto>> Projection(DateOnly today) =>
         e => new EmployeeHrDto(
@@ -28,5 +35,7 @@ public sealed record EmployeeHrDto(
             e.Position == null ? null : new EntityRef(e.Position.Id, e.Position.Name),
             e.Manager == null ? null : new EntityRef(e.Manager.Id, e.Manager.FirstName + " " + e.Manager.LastName),
             e.HireDate,
-            e.EmploymentEndDate);
+            e.EmploymentEndDate,
+            e.PriorSeniorityMonths,
+            e.IsFirstJob);
 }

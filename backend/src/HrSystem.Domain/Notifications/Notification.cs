@@ -1,3 +1,4 @@
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.TimeTracking;
@@ -6,8 +7,8 @@ namespace HrSystem.Domain.Notifications;
 
 /// <summary>
 /// An in-app notification about an event that needs the recipient's attention. It references
-/// the record it is about (e.g. <see cref="TimesheetId"/>); the client builds the message and the
-/// link from it.
+/// the record it is about (<see cref="TimesheetId"/> or <see cref="AbsenceRequestId"/>); the client
+/// builds the message and the link from it.
 /// </summary>
 public sealed class Notification : Entity
 {
@@ -39,6 +40,10 @@ public sealed class Notification : Entity
 
     public Timesheet? Timesheet { get; private init; }
 
+    public Guid? AbsenceRequestId { get; private init; }
+
+    public AbsenceRequest? AbsenceRequest { get; private init; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     /// <summary>When the recipient read the notification; null while it is unread.</summary>
@@ -55,6 +60,18 @@ public sealed class Notification : Entity
         }
 
         return new Notification(recipientId, type, actorId, createdAt) { TimesheetId = timesheetId };
+    }
+
+    public static Notification AboutAbsenceRequest(
+        Guid recipientId, NotificationType type, Guid actorId, Guid absenceRequestId, DateTimeOffset createdAt)
+    {
+        if (type is not (NotificationType.AbsenceRequested or NotificationType.AbsenceApproved
+            or NotificationType.AbsenceRejected or NotificationType.AbsenceCancelled))
+        {
+            throw new ArgumentOutOfRangeException(nameof(type), type, "Not an absence notification.");
+        }
+
+        return new Notification(recipientId, type, actorId, createdAt) { AbsenceRequestId = absenceRequestId };
     }
 
     public void MarkRead(DateTimeOffset readAt) => ReadAt ??= readAt;

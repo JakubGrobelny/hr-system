@@ -41,6 +41,9 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             t.HasCheckConstraint(
                 "ck_employees_employment_period",
                 "employment_end_date IS NULL OR employment_end_date >= hire_date");
+            t.HasCheckConstraint(
+                "ck_employees_prior_seniority",
+                $"prior_seniority_months BETWEEN 0 AND {Employee.MaxPriorSeniorityMonths}");
         });
 
         builder.Ignore(e => e.FullName);

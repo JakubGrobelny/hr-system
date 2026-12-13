@@ -19,7 +19,9 @@ internal sealed record EmployeeRecord(
     Ref? Position,
     Ref? Manager,
     DateOnly HireDate,
-    DateOnly? EmploymentEndDate);
+    DateOnly? EmploymentEndDate,
+    int PriorSeniorityMonths,
+    bool IsFirstJob);
 
 internal sealed record Team(Guid Id, string Name, string? Description, int MemberCount);
 
@@ -80,11 +82,70 @@ internal sealed record TimesheetDetail(Timesheet Timesheet, TimeEntry[] Entries,
 
 internal sealed record NotificationTimesheet(Guid Id, DateOnly WeekStart, Ref Employee);
 
-internal sealed record Notification(Guid Id, string Type, DateTimeOffset CreatedAt, bool IsRead, Ref Actor, NotificationTimesheet? Timesheet);
+internal sealed record NotificationAbsenceRequest(Guid Id, string Type, DateOnly StartDate, DateOnly EndDate, Ref Employee);
+
+internal sealed record Notification(
+    Guid Id,
+    string Type,
+    DateTimeOffset CreatedAt,
+    bool IsRead,
+    Ref Actor,
+    NotificationTimesheet? Timesheet,
+    NotificationAbsenceRequest? AbsenceRequest);
 
 internal sealed record NotificationList(Notification[] Items, int UnreadCount);
 
-internal sealed record ApprovalSummary(bool IsApprover, int PendingTimesheets);
+internal sealed record ApprovalSummary(bool IsApprover, int PendingTimesheets, int PendingAbsenceRequests);
+
+internal sealed record AbsenceRequest(
+    Guid Id,
+    Ref Employee,
+    string Type,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int WorkingDays,
+    string? Comment,
+    string Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? DecidedAt,
+    Ref? DecidedBy,
+    string? DecisionComment,
+    DateTimeOffset? CancelledAt,
+    bool CanCancel,
+    bool CanDecide);
+
+internal sealed record PendingAbsenceRequest(
+    Guid Id,
+    Ref Employee,
+    string Type,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int WorkingDays,
+    string? Comment,
+    DateTimeOffset CreatedAt,
+    int? RemainingDays);
+
+internal sealed record LeaveBalance(
+    int Year,
+    DateOnly AsOf,
+    int AnnualDays,
+    int EntitledDays,
+    int EntitledDaysAtYearEnd,
+    string Basis,
+    int Months,
+    DateOnly HigherEntitlementFrom,
+    int AdjustmentDays,
+    int UsedDays,
+    int PendingDays,
+    int RemainingDays,
+    int OnDemandDays,
+    int OnDemandLimit,
+    int ChildCareDays,
+    int ChildCareLimit);
+
+internal sealed record LeaveAdjustment(Guid Id, int Year, int Days, string Reason, Ref CreatedBy, DateTimeOffset CreatedAt);
+
+internal sealed record EmployeeLeave(Ref Employee, LeaveBalance Balance, LeaveAdjustment[] Adjustments, AbsenceRequest[] Requests);
 
 internal sealed record Holiday(DateOnly Date, string Name);
 
@@ -100,6 +161,7 @@ internal sealed record SettlementPeriod(
     Ref? ClosedBy,
     int PendingTimesheets,
     int RunningTimers,
+    int PendingAbsenceRequests,
     bool CanClose);
 
 internal sealed record CalendarDay(DateOnly Date, bool IsWorkingDay, string? Holiday, bool IsPeriodClosed);

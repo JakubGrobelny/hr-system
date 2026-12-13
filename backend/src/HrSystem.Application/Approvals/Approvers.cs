@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HrSystem.Application.Approvals;
 
 /// <summary>
-/// Who decides on an employee's timesheets (and, later, absence requests). The rights come from the
+/// Who decides on an employee's timesheets and absence requests. The rights come from the
 /// organization structure, not from the Manager role: the decision belongs to the employee's direct
 /// manager while the manager is employed. An employee without such a manager is handled by HR.
 /// Nobody decides on their own requests.

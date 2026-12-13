@@ -1,5 +1,6 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.Users;
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Projects;
 using HrSystem.Domain.TimeTracking;
@@ -38,6 +39,8 @@ public static class DependencyInjection
                     npgsql.MapEnum<ProjectStatus>("project_status");
                     npgsql.MapEnum<TimesheetStatus>("timesheet_status");
                     npgsql.MapEnum<NotificationType>("notification_type");
+                    npgsql.MapEnum<AbsenceType>("absence_type");
+                    npgsql.MapEnum<AbsenceRequestStatus>("absence_request_status");
                 })
                 .UseSnakeCaseNamingConvention();
         });

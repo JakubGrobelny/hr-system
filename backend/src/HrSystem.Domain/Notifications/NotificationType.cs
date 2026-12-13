@@ -11,4 +11,16 @@ public enum NotificationType
 
     /// <summary>To the employee: their timesheet has been rejected and needs corrections.</summary>
     TimesheetRejected,
+
+    /// <summary>To the approvers: an employee's absence request waits for their decision.</summary>
+    AbsenceRequested,
+
+    /// <summary>To the employee: their absence request has been approved.</summary>
+    AbsenceApproved,
+
+    /// <summary>To the employee: their absence request has been rejected.</summary>
+    AbsenceRejected,
+
+    /// <summary>To the approvers: an employee has cancelled an approved absence.</summary>
+    AbsenceCancelled,
 }

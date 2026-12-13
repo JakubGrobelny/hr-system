@@ -1,5 +1,6 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.TimeTracking;
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
@@ -45,6 +46,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<ClosedPeriod> ClosedPeriods => Set<ClosedPeriod>();
+
+    public DbSet<AbsenceRequest> AbsenceRequests => Set<AbsenceRequest>();
+
+    public DbSet<LeaveAdjustment> LeaveAdjustments => Set<LeaveAdjustment>();
+
+    /// <inheritdoc />
+    /// <remarks>The advisory lock's key comes from <c>leave_balance_lock_key</c> (AddAbsences migration).</remarks>
+    public Task LockLeaveBalanceAsync(Guid employeeId, int year, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(leave_balance_lock_key({employeeId}, {year}))", cancellationToken);
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

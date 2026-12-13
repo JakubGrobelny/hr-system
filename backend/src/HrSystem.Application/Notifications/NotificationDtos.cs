@@ -1,4 +1,5 @@
 using HrSystem.Application.Common;
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Notifications;
 
 namespace HrSystem.Application.Notifications;
@@ -9,15 +10,19 @@ namespace HrSystem.Application.Notifications;
 /// </summary>
 /// <param name="Actor">Who caused it, e.g. the employee who submitted a timesheet.</param>
 /// <param name="Timesheet">For timesheet notifications.</param>
+/// <param name="AbsenceRequest">For absence notifications.</param>
 public sealed record NotificationDto(
     Guid Id,
     NotificationType Type,
     DateTimeOffset CreatedAt,
     bool IsRead,
     EntityRef Actor,
-    NotificationTimesheetDto? Timesheet);
+    NotificationTimesheetDto? Timesheet,
+    NotificationAbsenceRequestDto? AbsenceRequest);
 
 public sealed record NotificationTimesheetDto(Guid Id, DateOnly WeekStart, EntityRef Employee);
+
+public sealed record NotificationAbsenceRequestDto(Guid Id, AbsenceType Type, DateOnly StartDate, DateOnly EndDate, EntityRef Employee);
 
 /// <param name="Items">The newest notifications, read or not.</param>
 /// <param name="UnreadCount">All unread notifications, including those not in <paramref name="Items"/>.</param>

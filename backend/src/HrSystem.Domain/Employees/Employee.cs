@@ -14,6 +14,9 @@ public sealed class Employee : Entity, IAuditableEntity
     public const int NameMaxLength = 100;
     public const int EmailMaxLength = 256;
 
+    /// <summary>The longest prior seniority that can be entered: 50 years.</summary>
+    public const int MaxPriorSeniorityMonths = 600;
+
     // Required by EF Core.
     private Employee()
     {
@@ -41,6 +44,18 @@ public sealed class Employee : Entity, IAuditableEntity
 
     /// <summary>Last day of employment; null while the employment has not ended.</summary>
     public DateOnly? EmploymentEndDate { get; private set; }
+
+    /// <summary>
+    /// Months of earlier work and education that count towards seniority, as of the hire date
+    /// (art. 155 of the Labour Code). Seniority decides whether the annual leave is 20 or 26 days.
+    /// </summary>
+    public int PriorSeniorityMonths { get; private set; }
+
+    /// <summary>
+    /// Whether this is the employee's first job: then, in the year they were hired, the annual leave
+    /// accrues after each month of work (art. 153 §1).
+    /// </summary>
+    public bool IsFirstJob { get; private set; }
 
     public Guid? TeamId { get; private set; }
 
@@ -83,6 +98,18 @@ public sealed class Employee : Entity, IAuditableEntity
 
         HireDate = hireDate;
         EmploymentEndDate = endDate;
+    }
+
+    /// <summary>Sets what the annual leave entitlement depends on besides the employment period.</summary>
+    public void SetLeaveSeniority(int priorSeniorityMonths, bool isFirstJob)
+    {
+        if (priorSeniorityMonths is < 0 or > MaxPriorSeniorityMonths)
+        {
+            throw new DomainException($"Prior seniority is from 0 to {MaxPriorSeniorityMonths} months.");
+        }
+
+        PriorSeniorityMonths = priorSeniorityMonths;
+        IsFirstJob = isFirstJob;
     }
 
     public void AssignTo(Guid? teamId, Guid? positionId)

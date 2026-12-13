@@ -1,6 +1,7 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.Common;
 using HrSystem.Application.Common.Exceptions;
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.SettlementPeriods;
 using HrSystem.Domain.TimeTracking;
@@ -16,6 +17,7 @@ public sealed record HolidayDto(DateOnly Date, string Name);
 /// <param name="NormHours">The working time norm of a full-time employee (art. 130 of the Labour Code).</param>
 /// <param name="PendingTimesheets">Timesheets of weeks overlapping the month that wait for a decision; they block closing.</param>
 /// <param name="RunningTimers">Timers started in the month or earlier that still run; they block closing.</param>
+/// <param name="PendingAbsenceRequests">Absence requests overlapping the month that wait for a decision; they block closing.</param>
 /// <param name="CanClose">The month has ended, is open and nothing blocks closing it.</param>
 public sealed record SettlementPeriodDto(
     int Year,
@@ -29,12 +31,14 @@ public sealed record SettlementPeriodDto(
     EntityRef? ClosedBy,
     int PendingTimesheets,
     int RunningTimers,
+    int PendingAbsenceRequests,
     bool CanClose);
 
 /// <summary>
 /// Settlement periods are calendar months. An administrator closes a month once it has ended; from
-/// then on its time entries cannot change, and neither can timesheets of weeks lying entirely in
-/// closed months. Closing is final. The database enforces all of it (see ClosedPeriodConfiguration).
+/// then on its time entries and absences cannot change, and neither can timesheets of weeks lying
+/// entirely in closed months. Closing is final. The database enforces all of it (see
+/// ClosedPeriodConfiguration).
 /// </summary>
 public sealed class SettlementPeriodService(IAppDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
 {
@@ -65,6 +69,10 @@ public sealed class SettlementPeriodService(IAppDbContext db, ICurrentUser curre
             .Where(e => e.EndedAt == null && e.WorkDate <= yearEnd)
             .Select(e => e.WorkDate)
             .ToListAsync(cancellationToken);
+        var pendingAbsences = await db.AbsenceRequests
+            .Where(r => r.Status == AbsenceRequestStatus.Pending && r.StartDate <= yearEnd && r.EndDate >= yearStart)
+            .Select(r => new { r.StartDate, r.EndDate })
+            .ToListAsync(cancellationToken);
 
         var today = timeProvider.GetBusinessToday();
         return Enumerable.Range(1, 12)
@@ -74,6 +82,7 @@ public sealed class SettlementPeriodService(IAppDbContext db, ICurrentUser curre
                 var closure = closures.FirstOrDefault(c => c.StartDate == norm.Start);
                 var pendingTimesheets = pendingWeeks.Count(week => week <= norm.End && week.AddDays(6) >= norm.Start);
                 var runningTimers = runningTimerDays.Count(day => day <= norm.End);
+                var pendingAbsenceRequests = pendingAbsences.Count(r => r.StartDate <= norm.End && r.EndDate >= norm.Start);
 
                 return new SettlementPeriodDto(
                     year,
@@ -87,7 +96,12 @@ public sealed class SettlementPeriodService(IAppDbContext db, ICurrentUser curre
                     closure?.ClosedBy,
                     pendingTimesheets,
                     runningTimers,
-                    CanClose: closure is null && norm.End < today && pendingTimesheets == 0 && runningTimers == 0);
+                    pendingAbsenceRequests,
+                    CanClose: closure is null
+                              && norm.End < today
+                              && pendingTimesheets == 0
+                              && runningTimers == 0
+                              && pendingAbsenceRequests == 0);
             })
             .ToList();
     }
@@ -127,6 +141,15 @@ public sealed class SettlementPeriodService(IAppDbContext db, ICurrentUser curre
         {
             throw new DomainException(
                 $"Timesheets of the period wait for a decision ({pendingTimesheets}); they have to be approved or rejected first.");
+        }
+
+        var pendingAbsenceRequests = await db.AbsenceRequests.CountAsync(
+            r => r.Status == AbsenceRequestStatus.Pending && r.StartDate <= period.EndDate && r.EndDate >= period.StartDate,
+            cancellationToken);
+        if (pendingAbsenceRequests > 0)
+        {
+            throw new DomainException(
+                $"Absence requests of the period wait for a decision ({pendingAbsenceRequests}); they have to be approved or rejected first.");
         }
 
         db.ClosedPeriods.Add(period);

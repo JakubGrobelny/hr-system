@@ -136,18 +136,54 @@ internal static class HttpClientExtensions
         Guid? managerId = null,
         Guid? teamId = null,
         Guid? positionId = null,
-        string lastName = "Testowy")
+        string lastName = "Testowy",
+        DateOnly? hireDate = null,
+        int priorSeniorityMonths = 0,
+        bool isFirstJob = false)
     {
         var response = await client.PostAsJsonAsync("/api/hr/employees", new
         {
             firstName = "Tomasz",
             lastName,
             email = $"{Guid.NewGuid():N}@hr.local",
-            hireDate = new DateOnly(2024, 4, 1),
+            hireDate = hireDate ?? new DateOnly(2024, 4, 1),
             teamId,
             positionId,
             managerId,
+            priorSeniorityMonths,
+            isFirstJob,
         });
         return await response.ReadAsAsync<EmployeeRecord>();
     }
+
+    public static Task<HttpResponseMessage> RequestAbsenceAsync(
+        this HttpClient client, string type, DateOnly startDate, DateOnly endDate, string? comment = null) =>
+        client.PostAsJsonAsync("/api/absences", new { type, startDate, endDate, comment });
+
+    public static async Task<AbsenceRequest> CreateAbsenceAsync(
+        this HttpClient client, string type, DateOnly startDate, DateOnly endDate, string? comment = null) =>
+        await (await client.RequestAbsenceAsync(type, startDate, endDate, comment)).ReadAsAsync<AbsenceRequest>();
+
+    public static async Task<LeaveBalance> GetLeaveBalanceAsync(this HttpClient client, int year) =>
+        (await client.GetFromJsonAsync<LeaveBalance>($"/api/absences/balance?year={year}"))!;
+
+    public static async Task<PendingAbsenceRequest[]> GetPendingAbsencesAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<PendingAbsenceRequest[]>("/api/absences/pending"))!;
+
+    public static Task<HttpResponseMessage> ApproveAbsenceAsync(this HttpClient client, Guid id) =>
+        client.PostAsync($"/api/absences/{id}/approve", content: null);
+
+    public static Task<HttpResponseMessage> RejectAbsenceAsync(this HttpClient client, Guid id, string? comment) =>
+        client.PostAsJsonAsync($"/api/absences/{id}/reject", new { comment });
+
+    public static Task<HttpResponseMessage> CancelAbsenceAsync(this HttpClient client, Guid id) =>
+        client.PostAsync($"/api/absences/{id}/cancel", content: null);
+
+    /// <summary>The client must be signed in as HR.</summary>
+    public static async Task<EmployeeLeave> GetEmployeeLeaveAsync(this HttpClient client, Guid employeeId, int year) =>
+        (await client.GetFromJsonAsync<EmployeeLeave>($"/api/hr/employees/{employeeId}/leave/{year}"))!;
+
+    /// <summary>The client must be signed in as HR.</summary>
+    public static Task<HttpResponseMessage> AddLeaveAdjustmentAsync(this HttpClient client, Guid employeeId, int year, int days, string? reason) =>
+        client.PostAsJsonAsync($"/api/hr/employees/{employeeId}/leave/{year}/adjustments", new { days, reason });
 }

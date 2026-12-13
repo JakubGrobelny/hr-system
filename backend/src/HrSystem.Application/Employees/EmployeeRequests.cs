@@ -11,6 +11,8 @@ public sealed record EmployeeSearchQuery(
     Guid? ManagerId = null,
     bool IncludeFormer = false);
 
+/// <param name="PriorSeniorityMonths">Months of earlier work and education counted towards seniority (art. 155 KP).</param>
+/// <param name="IsFirstJob">The employee's first job: leave accrues monthly in the year they were hired.</param>
 public sealed record CreateEmployeeRequest(
     [Required, MaxLength(Employee.NameMaxLength)] string FirstName,
     [Required, MaxLength(Employee.NameMaxLength)] string LastName,
@@ -19,9 +21,13 @@ public sealed record CreateEmployeeRequest(
     DateOnly? EmploymentEndDate,
     Guid? TeamId,
     Guid? PositionId,
-    Guid? ManagerId);
+    Guid? ManagerId,
+    [Range(0, Employee.MaxPriorSeniorityMonths)] int PriorSeniorityMonths = 0,
+    bool IsFirstJob = false);
 
 /// <summary>The e-mail cannot be changed: it is also the login of the employee's user account.</summary>
+/// <param name="PriorSeniorityMonths">Months of earlier work and education counted towards seniority (art. 155 KP).</param>
+/// <param name="IsFirstJob">The employee's first job: leave accrues monthly in the year they were hired.</param>
 public sealed record UpdateEmployeeRequest(
     [Required, MaxLength(Employee.NameMaxLength)] string FirstName,
     [Required, MaxLength(Employee.NameMaxLength)] string LastName,
@@ -29,4 +35,6 @@ public sealed record UpdateEmployeeRequest(
     DateOnly? EmploymentEndDate,
     Guid? TeamId,
     Guid? PositionId,
-    Guid? ManagerId);
+    Guid? ManagerId,
+    [Range(0, Employee.MaxPriorSeniorityMonths)] int PriorSeniorityMonths = 0,
+    bool IsFirstJob = false);

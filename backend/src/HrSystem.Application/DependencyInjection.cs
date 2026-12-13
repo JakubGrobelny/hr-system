@@ -1,3 +1,4 @@
+using HrSystem.Application.Absences;
 using HrSystem.Application.Approvals;
 using HrSystem.Application.Calendar;
 using HrSystem.Application.SettlementPeriods;
@@ -33,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<NotificationService>();
         services.AddScoped<CalendarService>();
         services.AddScoped<SettlementPeriodService>();
+        services.AddScoped<LeaveBalances>();
+        services.AddScoped<AbsenceRequestService>();
+        services.AddScoped<LeaveAdministrationService>();
 
         return services;
     }

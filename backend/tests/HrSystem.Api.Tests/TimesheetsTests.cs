@@ -221,8 +221,8 @@ public sealed class TimesheetsTests(HrSystemApiFactory factory) : IClassFixture<
         var employee = await team.Employee.GetFromJsonAsync<ApprovalSummary>("/api/approvals/summary");
         var hrSummary = await hr.GetFromJsonAsync<ApprovalSummary>("/api/approvals/summary");
 
-        Assert.Equal(new ApprovalSummary(IsApprover: true, PendingTimesheets: 1), manager);
-        Assert.Equal(new ApprovalSummary(IsApprover: false, PendingTimesheets: 0), employee);
+        Assert.Equal(new ApprovalSummary(IsApprover: true, PendingTimesheets: 1, PendingAbsenceRequests: 0), manager);
+        Assert.Equal(new ApprovalSummary(IsApprover: false, PendingTimesheets: 0, PendingAbsenceRequests: 0), employee);
         Assert.True(hrSummary!.IsApprover);
     }
 

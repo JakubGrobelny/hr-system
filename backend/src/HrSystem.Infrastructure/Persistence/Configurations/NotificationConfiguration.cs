@@ -33,9 +33,20 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
             .HasForeignKey(n => n.TimesheetId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Each type references the record it is about, and only that one.
+        builder.HasOne(n => n.AbsenceRequest)
+            .WithMany()
+            .HasForeignKey(n => n.AbsenceRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Each type references the record it is about, and only that one. The type is compared as
+        // text: the migration that added the absence types (AddAbsences) creates this constraint in
+        // the same transaction, and PostgreSQL does not let it use new enum values there.
         builder.ToTable(t => t.HasCheckConstraint(
             "ck_notifications_subject",
-            "(type IN ('timesheet_submitted', 'timesheet_approved', 'timesheet_rejected')) = (timesheet_id IS NOT NULL)"));
+            """
+            (type::text IN ('timesheet_submitted', 'timesheet_approved', 'timesheet_rejected')) = (timesheet_id IS NOT NULL)
+            AND (type::text IN ('absence_requested', 'absence_approved', 'absence_rejected', 'absence_cancelled'))
+                = (absence_request_id IS NOT NULL)
+            """));
     }
 }

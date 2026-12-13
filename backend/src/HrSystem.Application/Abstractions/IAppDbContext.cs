@@ -1,4 +1,5 @@
 using HrSystem.Application.TimeTracking;
+using HrSystem.Domain.Absences;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
@@ -40,6 +41,10 @@ public interface IAppDbContext
 
     DbSet<ClosedPeriod> ClosedPeriods { get; }
 
+    DbSet<AbsenceRequest> AbsenceRequests { get; }
+
+    DbSet<LeaveAdjustment> LeaveAdjustments { get; }
+
     /// <summary>
     /// Database operations beyond the sets, e.g. an explicit transaction when one use case needs
     /// several <see cref="SaveChangesAsync"/> calls to succeed or fail together.
@@ -47,4 +52,10 @@ public interface IAppDbContext
     DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Makes other leave requests for the employee's year wait until the current transaction ends
+    /// (a transaction-level lock in the database). Call it inside an explicit transaction.
+    /// </summary>
+    Task LockLeaveBalanceAsync(Guid employeeId, int year, CancellationToken cancellationToken);
 }

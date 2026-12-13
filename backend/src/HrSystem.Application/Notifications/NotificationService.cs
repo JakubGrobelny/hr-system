@@ -8,7 +8,8 @@ namespace HrSystem.Application.Notifications;
 
 /// <summary>
 /// In-app notifications of the signed-in user. Other services add notifications with
-/// <see cref="NotifyAboutTimesheet"/>, so they are saved together with the change they report.
+/// <see cref="NotifyAboutTimesheet"/> and <see cref="NotifyAboutAbsenceRequest"/>, so they are saved
+/// together with the change they report.
 /// </summary>
 public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
 {
@@ -36,7 +37,15 @@ public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUs
                     : new NotificationTimesheetDto(
                         n.Timesheet.Id,
                         n.Timesheet.WeekStart,
-                        new EntityRef(n.Timesheet.Employee!.Id, n.Timesheet.Employee.FirstName + " " + n.Timesheet.Employee.LastName))))
+                        new EntityRef(n.Timesheet.Employee!.Id, n.Timesheet.Employee.FirstName + " " + n.Timesheet.Employee.LastName)),
+                n.AbsenceRequest == null
+                    ? null
+                    : new NotificationAbsenceRequestDto(
+                        n.AbsenceRequest.Id,
+                        n.AbsenceRequest.Type,
+                        n.AbsenceRequest.StartDate,
+                        n.AbsenceRequest.EndDate,
+                        new EntityRef(n.AbsenceRequest.Employee!.Id, n.AbsenceRequest.Employee.FirstName + " " + n.AbsenceRequest.Employee.LastName))))
             .ToListAsync(cancellationToken);
 
         var unreadCount = await db.Notifications.CountAsync(n => n.RecipientId == me && n.ReadAt == null, cancellationToken);
@@ -74,6 +83,19 @@ public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUs
         foreach (var recipientId in recipientIds.Distinct())
         {
             db.Notifications.Add(Notification.AboutTimesheet(recipientId, type, actorId, timesheetId, now));
+        }
+    }
+
+    /// <summary>
+    /// Adds a notification about an absence request for each recipient. Nothing is saved here: the
+    /// caller saves the notifications together with the request.
+    /// </summary>
+    public void NotifyAboutAbsenceRequest(IEnumerable<Guid> recipientIds, NotificationType type, Guid actorId, Guid absenceRequestId)
+    {
+        var now = timeProvider.GetUtcNow();
+        foreach (var recipientId in recipientIds.Distinct())
+        {
+            db.Notifications.Add(Notification.AboutAbsenceRequest(recipientId, type, actorId, absenceRequestId, now));
         }
     }
 
