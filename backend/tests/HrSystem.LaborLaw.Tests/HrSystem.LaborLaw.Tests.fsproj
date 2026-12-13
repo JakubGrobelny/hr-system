@@ -11,6 +11,7 @@
     <Compile Include="Generators.fs" />
     <Compile Include="PolishCalendarTests.fs" />
     <Compile Include="WorkingTimeTests.fs" />
+    <Compile Include="LeaveTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 

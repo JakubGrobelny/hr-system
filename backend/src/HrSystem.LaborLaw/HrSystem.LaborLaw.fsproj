@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Calculations from Polish labour law: public holidays, working days and the working time norm.
+    Calculations from Polish labour law: public holidays, working days, the working time norm and
+    the annual leave entitlement.
     Pure functions without dependencies on the rest of the system; the public API uses only .NET
     types (DateOnly, IReadOnlyList, records), so C# calls it like any other library.
   -->
@@ -15,6 +16,7 @@
     <Compile Include="Easter.fs" />
     <Compile Include="PublicHolidays.fs" />
     <Compile Include="WorkingTime.fs" />
+    <Compile Include="Leave.fs" />
   </ItemGroup>
 
   <ItemGroup>
