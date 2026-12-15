@@ -25,6 +25,7 @@ backend/                     ASP.NET Core solution (HrSystem.slnx)
   tests/HrSystem.Api.Tests/    integration tests of the HTTP API and the database (PostgreSQL)
   tests/HrSystem.LaborLaw.Tests/ F# unit and property-based tests (FsCheck) of the labour law library
 frontend/                    React single-page application
+db/init/                     PostgreSQL init script: database roles (run when the Docker volume is created)
 docs/                        technical documentation
 docker-compose.yml           full local environment
 ```
@@ -40,6 +41,12 @@ docker compose up --build
 
 The application is then available at <http://localhost:8080>. PostgreSQL is also exposed on
 `localhost:5432`, so it can be inspected with any database client.
+
+The API connects to the database with least privilege, as `hr_api`, and applies migrations as
+`hr_migrator`. `db/init/01-roles.sh` creates both, and the other database roles, when the
+database volume is created ([Database roles](docs/architecture.md#database-roles)). A volume
+created before these roles existed lacks them, and the API then cannot sign in to the database:
+remove the volume with `docker compose down -v` (this deletes its data).
 
 ### Option B – local development
 
@@ -60,7 +67,9 @@ npm install
 npm run dev
 ```
 
-On startup the backend applies pending migrations and seeds roles and user accounts.
+On startup the backend applies pending migrations (as `hr_migrator`) and seeds roles and user
+accounts (as `hr_api`). The development connection strings use the default passwords from
+`docker-compose.yml`.
 
 ### Demo accounts
 
@@ -123,8 +132,10 @@ dotnet tool restore
 dotnet ef migrations add <MigrationName> -p src/HrSystem.Infrastructure -s src/HrSystem.Api -o Persistence/Migrations
 ```
 
-Migrations are applied automatically when the API starts. To get the SQL script instead:
-`dotnet ef migrations script -p src/HrSystem.Infrastructure -s src/HrSystem.Api`.
+Migrations are applied automatically when the API starts, through `ConnectionStrings:Migrations`
+(the `hr_migrator` role, whose objects belong to `hr_owner`). To get the SQL script instead:
+`dotnet ef migrations script -p src/HrSystem.Infrastructure -s src/HrSystem.Api`. Apply it as
+`hr_migrator` too, not as the superuser, so the new objects get the application's privileges.
 
 ### Database backup and restore
 

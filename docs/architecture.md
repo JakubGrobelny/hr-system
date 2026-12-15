@@ -343,7 +343,9 @@ security mechanisms) is described in Polish, as section 3.1 of the course docume
 [projekt-bazy-danych.md](projekt-bazy-danych.md).
 
 - **EF Core code-first** with migrations kept in `Infrastructure/Persistence/Migrations`; pending
-  migrations are applied at startup by `DatabaseInitializer`, which then seeds roles, the
+  migrations are applied at startup by `DatabaseInitializer`, through the migrations connection
+  (`ConnectionStrings:Migrations`) when one is configured, see [Database roles](#database-roles).
+  It then seeds, with the application's own connection, roles, the
   administrator account and (optionally) demo accounts and demo data. `DemoDataSeeder` adds the
   demo data through the domain model, in one transaction, with its own clock set to when each step
   would have happened, so the database's constraints and triggers check it like any other data.
@@ -400,14 +402,36 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | Nobody is their own deputy, an assignment does not end before it starts, and a revocation records who and when | `CHECK` `ck_deputy_assignments_not_self`, `ck_deputy_assignments_period`, `ck_deputy_assignments_revocation` |
 | Deputy assignments are never changed or deleted; the only change is revoking one, once | triggers `trg_deputy_assignments_check` (UPDATE, DELETE) and `trg_deputy_assignments_no_truncate` (`ck_deputy_assignments_fixed`) |
 
+#### Database roles
+
+The API works with least privilege: it can change data, but not the schema. The script
+`db/init/01-roles.sh` creates the roles when the Docker database volume is created; the migration
+`AddDatabaseRoles` grants their privileges.
+
+| Role | Login | Purpose |
+|------|-------|---------|
+| `hr_owner` | no | owns the database and every object the migrations create |
+| `hr_migrator` | yes | member of `hr_owner`; its sessions act as `hr_owner` (`ALTER ROLE … SET role`). Used only to apply migrations (`ConnectionStrings:Migrations`) |
+| `hr_app` | no | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables, without DDL and `TRUNCATE`. What the triggers forbid is not granted either: `timesheet_history` is read-only (its trigger function is `SECURITY DEFINER`), `leave_adjustments` and `closed_periods` are append-only, and absence requests, timesheets and deputy assignments cannot be deleted |
+| `hr_api` | yes | member of `hr_app`; the API's connection (`ConnectionStrings:Database`) |
+| `hr_readonly` | no | `SELECT` only; can be granted to a login for reports |
+| `hr` (`POSTGRES_USER`) | yes | the superuser, for administration and backups |
+
+Only `hr_app` and `hr_readonly` (and the owner) may connect to the database, and nobody else may
+create objects in it. Default privileges give tables from later migrations the same grants; an
+append-only table needs its own `REVOKE` in its migration. Without a migrations connection (e.g. a
+developer's own PostgreSQL), the API migrates through its only connection, as before.
+
 ### 2.5 Tests
 
 `HrSystem.Api.Tests` contains integration tests that run the real API in memory
 (`WebApplicationFactory`) against a **real PostgreSQL 17** database:
 
 - [Testcontainers](https://dotnet.testcontainers.org/) starts one PostgreSQL container (same image
-  as in `docker-compose.yml`) per test run. Each test class gets its own empty database on it, which
-  the API migrates and seeds on startup through the same code path as in production. Test classes
+  as in `docker-compose.yml`) per test run. The container runs the same `db/init/01-roles.sh`. Each
+  test class gets its own empty database on it, owned by `hr_owner`. The API migrates it as
+  `hr_migrator` and seeds and serves it as `hr_api`, through the same code path as in production.
+  So every test also checks that the application's privileges are enough. Test classes
   are isolated from each other and run in parallel.
 - API tests (`AuthTests`, `EmployeesTests`, …) send HTTP requests with a session cookie and check
   status codes, problem details and JSON contracts.
@@ -415,6 +439,9 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
   the EF Core model, and integrity rules (unique indexes, foreign keys, CHECK and exclusion
   constraints, triggers) are enforced by the database itself. `DatabaseAssert.RejectsAsync`
   asserts that PostgreSQL rejected a change with a given SQLSTATE and constraint name.
+  `DatabaseRolesTests` checks the roles: `hr_api` cannot change the schema or the history
+  (`insufficient_privilege`), and the owner owns every object. Changes `hr_api` has no privilege
+  for go through `factory.ExecuteAsOwnerAsync`, to show that the triggers stop them for the owner too.
 - Time-dependent features (the timer) use the factory's `TestClock`, which replaces the API's
   `TimeProvider`. It only moves forward, so sign-in cookies stay valid.
 - `HrSystem.LaborLaw.Tests` (F#, xUnit + [FsCheck](https://fscheck.github.io/FsCheck/)) checks the
@@ -440,6 +467,7 @@ and SQL translation, so it would hide exactly the errors these tests are meant t
 | HTTPS                               | TLS is terminated by the reverse proxy (nginx / load balancer); the API honours `X-Forwarded-Proto` and sends HSTS outside Development. |
 | Validation on client and server     | HTML5/Mantine form validation in the SPA, data annotations + domain invariants on the server. |
 | No information leakage              | Unexpected errors return a generic 500 problem response; details are only logged. |
+| Least privilege in the database     | The API connects as `hr_api`, which cannot change the schema, empty tables, disable triggers or rewrite history; migrations use a separate role (see [Database roles](#database-roles)). |
 | Audit log                           | Planned together with HR data and permission management (milestones 2–3). |
 | Backups                             | PostgreSQL data lives in the `db-data` volume; backup and restore with `pg_dump` / `pg_restore` (see README). |
 
@@ -484,14 +512,17 @@ flowchart LR
 
 Configuration follows the standard ASP.NET Core model (`appsettings.json` →
 `appsettings.{Environment}.json` → environment variables), so the same image runs in every
-environment. Secrets (database password, administrator password) are provided via environment
-variables (`.env`).
+environment. Secrets (the passwords of the three database logins, the administrator password) are
+provided via environment variables (`.env`). The database logins and their passwords are created
+with the `db-data` volume, so changing them later needs `ALTER ROLE` or a new volume.
 
 ## 6. Adding a new module (checklist)
 
 1. **Domain** – entities and business rules in `HrSystem.Domain/<Module>`.
 2. **Infrastructure** – `DbSet` in `AppDbContext` (+ `IAppDbContext`), an
-   `IEntityTypeConfiguration` in `Persistence/Configurations`, then a migration.
+   `IEntityTypeConfiguration` in `Persistence/Configurations`, then a migration. New tables get
+   the `hr_app` privileges by default; for an append-only table the migration also revokes
+   `UPDATE`/`DELETE` from `hr_app`.
 3. **Application** – DTOs and a `<Module>Service` registered in `AddApplication()`; enforce
    data-level permissions here using `ICurrentUser`.
 4. **Api** – controller under `api/<module>` with the appropriate `[Authorize(Policy = …)]`.

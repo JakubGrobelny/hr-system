@@ -558,7 +558,7 @@ GROUP BY employee_id, iso_week_start(work_date);
 | `trg_time_entries_project_rules` | `time_entries`, przed INSERT, UPDATE, DELETE | czas można rejestrować tylko w aktywnym projekcie, którego pracownik jest członkiem; wpisy projektu zarchiwizowanego są tylko do odczytu |
 | `trg_time_entries_timesheet_lock` | `time_entries`, przed INSERT, UPDATE, DELETE | wpisów tygodnia wysłanego lub zatwierdzonego nie można zmieniać (odrzucenie je odblokowuje) |
 | `trg_timesheets_workflow` | `timesheets`, przed INSERT i UPDATE | dozwolone przejścia statusów: nowy → wysłany, wysłany → zatwierdzony / odrzucony, odrzucony → wysłany. Nie można wysłać tygodnia z działającym stoperem ani zmienić timesheetu tygodnia leżącego w całości w zamkniętych okresach |
-| `trg_timesheets_history` | `timesheets`, po INSERT i UPDATE `status` | dopisuje wiersz do `timesheet_history` (kto, kiedy, komentarz). Aplikacja nigdy nie pisze do tej tabeli |
+| `trg_timesheets_history` | `timesheets`, po INSERT i UPDATE `status` | dopisuje wiersz do `timesheet_history` (kto, kiedy, komentarz). Aplikacja nie ma prawa zapisu do tej tabeli; funkcja wyzwalacza działa z uprawnieniami właściciela (`SECURITY DEFINER`, 3.1.5) |
 | `trg_absence_requests_check` | `absence_requests`, przed INSERT, UPDATE, DELETE | nowe wnioski są oczekujące; dozwolone przejścia: oczekujący → zaakceptowany / odrzucony / wycofany, zaakceptowany → wycofany. Pracownik, rodzaj, okres i czas pracy wniosku są niezmienne; nieobecności z dniem w zamkniętym okresie nie można zmienić |
 | `trg_leave_adjustments_append_only`, `trg_leave_adjustments_no_truncate` | `leave_adjustments`, przed UPDATE, DELETE, TRUNCATE | korekty limitów można tylko dopisywać; błąd koryguje się korektą odwrotną |
 | `trg_deputy_assignments_check`, `trg_deputy_assignments_no_truncate` | `deputy_assignments`, przed UPDATE, DELETE, TRUNCATE | zastępstwa są niezmienne; jedyną zmianą jest jednokrotne odwołanie |
@@ -635,7 +635,9 @@ wymaga odczytu innych wierszy, chronią się przed równoległymi zmianami bloka
 
 Każda reguła bazy danych ma test integracyjny na prawdziwym PostgreSQL (`HrSystem.Api.Tests/Persistence`).
 Testy wprowadzają niedozwolone zmiany bezpośrednio do bazy, z pominięciem logiki aplikacji,
-i sprawdzają, że baza je odrzuca z oczekiwanym kodem błędu i nazwą ograniczenia.
+i sprawdzają, że baza je odrzuca z oczekiwanym kodem błędu i nazwą ograniczenia. Zmiany, do których
+rola aplikacji nie ma uprawnień (3.1.5), testy wykonują jako właściciel schematu: wyzwalacze
+zatrzymują także jego.
 
 ## 3.1.5. Projekt mechanizmów bezpieczeństwa na poziomie bazy danych
 
@@ -652,57 +654,86 @@ i sprawdzają, że baza je odrzuca z oczekiwanym kodem błędu i nazwą ogranicz
   `revoked_by_id`, `closed_by_id`). Historia timesheetów jest dopisywana wyłącznie przez wyzwalacz.
   Korekty urlopów i zastępstwa są niezmienne, więc same są dziennikiem.
 - **Brak usuwania danych historycznych:** klucze obce `RESTRICT` (3.1.3).
-- **Dane uwierzytelniające poza repozytorium.** W środowisku Docker hasło bazy pochodzi ze zmiennej
-  środowiskowej (`POSTGRES_PASSWORD` w pliku `.env`).
+- **Role bazy danych z minimalnymi uprawnieniami.** Aplikacja nie może zmienić schematu ani
+  historii (opis niżej).
+- **Dane uwierzytelniające poza repozytorium.** W środowisku Docker hasła ról logowania
+  (`POSTGRES_PASSWORD`, `DB_MIGRATOR_PASSWORD`, `DB_API_PASSWORD`) pochodzą ze zmiennych
+  środowiskowych (plik `.env`).
 - **Kopie zapasowe** robi się narzędziami `pg_dump` / `pg_restore` (README), a dane są w osobnym
   wolumenie Dockera.
 
-### Projekt ról bazy danych
+### Role bazy danych
 
-Obecnie aplikacja łączy się z bazą jako właściciel schematu (rola `hr`), bo sama stosuje migracje
-przy starcie. W środowisku produkcyjnym należy rozdzielić uprawnienia zgodnie z zasadą minimalnych
-uprawnień:
+Aplikacja łączy się z bazą zgodnie z zasadą minimalnych uprawnień. Role tworzy skrypt
+`db/init/01-roles.sh`, który obraz PostgreSQL uruchamia przy tworzeniu wolumenu danych, a
+uprawnienia nadaje migracja `AddDatabaseRoles`. Uprawnienia mają role grupowe (bez logowania), a
+role logowania tylko do nich należą.
 
 | Rola | Logowanie | Uprawnienia | Kto używa |
 |------|-----------|-------------|-----------|
-| `hr_owner` | nie | właściciel schematu i wszystkich obiektów | nikt bezpośrednio |
-| `hr_migrator` | tak | członek `hr_owner`: DDL, czyli migracje | krok wdrożenia (`dotnet ef database update` lub pakiet migracji) |
-| `hr_app` | tak | `SELECT, INSERT, UPDATE, DELETE` na tabelach; bez DDL i `TRUNCATE`; na tabelach dopisywanych tylko `SELECT, INSERT`; na `timesheet_history` tylko `SELECT` | aplikacja (API) |
-| `hr_readonly` | tak | `SELECT` na tabelach i widoku | raporty, kopie zapasowe (`pg_dump`), analiza |
+| `hr_owner` | nie | właściciel bazy, schematu `public` i wszystkich obiektów utworzonych przez migracje | nikt bezpośrednio |
+| `hr_migrator` | tak | członek `hr_owner`; jego sesje działają jako `hr_owner` (`ALTER ROLE … SET role`), więc nowe obiekty należą do `hr_owner` | krok migracji przy starcie API (parametr połączenia `ConnectionStrings:Migrations`) |
+| `hr_app` | nie | `SELECT, INSERT, UPDATE, DELETE` na tabelach i użycie sekwencji, bez DDL i `TRUNCATE`. Na tabelach dopisywanych (`leave_adjustments`, `closed_periods`) tylko `SELECT, INSERT`; na `timesheet_history` i `__EFMigrationsHistory` tylko `SELECT`; bez `DELETE` na `absence_requests`, `timesheets` i `deputy_assignments` | – |
+| `hr_api` | tak | członek `hr_app` | aplikacja (API, `ConnectionStrings:Database`) |
+| `hr_readonly` | nie | `SELECT` na tabelach, widoku i sekwencjach | raporty i analiza: administrator nadaje ją kontu logowania |
+| `hr` | tak | superużytkownik (`POSTGRES_USER`) | administracja, kopie zapasowe |
+
+Skrypt tworzący role (psql podstawia hasła ze zmiennych środowiskowych):
 
 ```sql
 CREATE ROLE hr_owner NOLOGIN;
-CREATE ROLE hr_migrator LOGIN PASSWORD '…' IN ROLE hr_owner;
-CREATE ROLE hr_app LOGIN PASSWORD '…';
-CREATE ROLE hr_readonly LOGIN PASSWORD '…';
+CREATE ROLE hr_app NOLOGIN;
+CREATE ROLE hr_readonly NOLOGIN;
 
+CREATE ROLE hr_migrator LOGIN PASSWORD :'migrator_password' IN ROLE hr_owner;
+-- Obiekty tworzone przez migracje należą do hr_owner, nie do roli logowania.
+ALTER ROLE hr_migrator SET role = 'hr_owner';
+
+CREATE ROLE hr_api LOGIN PASSWORD :'api_password' IN ROLE hr_app;
+
+-- Właściciel bazy jest też właścicielem jej schematu public (pg_database_owner).
+ALTER DATABASE hr_system OWNER TO hr_owner;
+```
+
+Migracja `AddDatabaseRoles` (nazwę bazy wstawia `format(…, current_database())`):
+
+```sql
 REVOKE ALL ON DATABASE hr_system FROM PUBLIC;
 GRANT CONNECT ON DATABASE hr_system TO hr_app, hr_readonly;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO hr_app, hr_readonly;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hr_app;
-GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO hr_app;  -- kolumny IDENTITY tabel Identity
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hr_app;  -- kolumny IDENTITY tabel Identity
+REVOKE INSERT, UPDATE, DELETE ON "__EFMigrationsHistory", weekly_work_time, timesheet_history FROM hr_app;
 REVOKE UPDATE, DELETE ON leave_adjustments, closed_periods FROM hr_app;
-REVOKE DELETE ON deputy_assignments FROM hr_app;
-REVOKE INSERT, UPDATE, DELETE ON timesheet_history FROM hr_app;
+REVOKE DELETE ON absence_requests, timesheets, deputy_assignments FROM hr_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO hr_readonly;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO hr_readonly;
 
 -- Historię dopisuje wyzwalacz z uprawnieniami właściciela funkcji, nie aplikacji.
-ALTER FUNCTION timesheets_record_history() SECURITY DEFINER SET search_path = public;
+-- Stała search_path nie pozwala podsunąć funkcji obiektów z innego schematu.
+ALTER FUNCTION timesheets_record_history() SECURITY DEFINER SET search_path = public, pg_temp;
 
--- Te same uprawnienia dla tabel tworzonych przez kolejne migracje (wykonywane po
--- SET ROLE hr_owner, więc nowe obiekty należą do hr_owner).
-ALTER DEFAULT PRIVILEGES FOR ROLE hr_owner IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hr_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE hr_owner IN SCHEMA public
-    GRANT SELECT ON TABLES TO hr_readonly;
+-- Te same uprawnienia dla tabel tworzonych przez kolejne migracje (tworzy je hr_owner).
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hr_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO hr_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO hr_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO hr_readonly;
 ```
 
-Odebranie uprawnień uzupełnia wyzwalacze (obrona w głąb): przejęte konto aplikacji nie zmieni
-schematu, nie wyłączy wyzwalaczy (wymaga to bycia właścicielem tabeli) i nie wyczyści tabel
-poleceniem `TRUNCATE`. Aplikacja potrzebowałaby wtedy dwóch parametrów połączenia: do migracji
-(`hr_migrator`, tylko przy wdrożeniu) i do pracy (`hr_app`).
+Odebranie uprawnień uzupełnia wyzwalacze (obrona w głąb). Przejęte konto aplikacji nie zmieni
+schematu, nie wyłączy wyzwalaczy (wymaga to bycia właścicielem tabeli), nie wyczyści tabel
+poleceniem `TRUNCATE` i nie zmieni historii. Baza odrzuca takie polecenia błędem
+`insufficient_privilege` (SQLSTATE 42501), zanim zadziałają wyzwalacze.
+
+Aplikacja ma dwa parametry połączenia: `ConnectionStrings:Database` (`hr_api`) do pracy i
+`ConnectionStrings:Migrations` (`hr_migrator`) wyłącznie do zastosowania migracji przy starcie.
+Dane startowe (konta, dane przykładowe) aplikacja zapisuje już jako `hr_api`. Testy integracyjne
+uruchamiają ten sam skrypt w kontenerze testowym, a API łączy się w nich jako `hr_api`. Każdy test
+sprawdza więc także, że uprawnienia aplikacji wystarczają. Osobne testy (`DatabaseRolesTests`)
+sprawdzają, że `hr_api` nie może zmienić schematu ani historii, że tylko role aplikacji mogą
+połączyć się z bazą i że właścicielem wszystkich obiektów jest `hr_owner`.
 
 ### Bezpieczeństwo na poziomie wierszy
 
@@ -720,6 +751,9 @@ i uprawnionych przełożonych: tam reguła jest prosta, a skutek jej obejścia n
 
 - Port bazy nie powinien być wystawiony poza sieć aplikacji. W `docker-compose.yml` jest wystawiony
   tylko na potrzeby programowania.
+- Migracje powinien wykonywać osobny krok wdrożenia (np. pakiet migracji EF Core), tak by API znało
+  tylko hasło `hr_api`. W `docker-compose.yml` API wykonuje je samo przy starcie, więc zna też hasło
+  `hr_migrator`.
 - Połączenie aplikacji z bazą na osobnym serwerze powinno być szyfrowane (`sslmode=verify-full`).
 - Kopie zapasowe powinny być wykonywane automatycznie (np. codzienny `pg_dump` lub archiwizacja WAL
   z odtwarzaniem do punktu w czasie), szyfrowane i okresowo odtwarzane na próbę.
