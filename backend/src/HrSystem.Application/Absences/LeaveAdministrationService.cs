@@ -36,7 +36,7 @@ public sealed class LeaveAdministrationService(
             .Select(a => new LeaveAdjustmentDto(
                 a.Id,
                 a.Year,
-                a.Days,
+                a.Minutes,
                 a.Reason,
                 new EntityRef(a.CreatedBy!.Id, a.CreatedBy.FirstName + " " + a.CreatedBy.LastName),
                 a.CreatedAt))
@@ -54,6 +54,7 @@ public sealed class LeaveAdministrationService(
                 r.StartDate,
                 r.EndDate,
                 r.WorkingDays,
+                r.WorkingMinutes,
                 r.Comment,
                 r.Status,
                 r.CreatedAt,
@@ -81,7 +82,7 @@ public sealed class LeaveAdministrationService(
             throw new NotFoundException(nameof(Employee), employeeId);
         }
 
-        db.LeaveAdjustments.Add(new LeaveAdjustment(employeeId, year, request.Days, request.Reason, me, timeProvider.GetUtcNow()));
+        db.LeaveAdjustments.Add(new LeaveAdjustment(employeeId, year, request.Minutes, request.Reason, me, timeProvider.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
 
         return await GetAsync(employeeId, year, cancellationToken);

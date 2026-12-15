@@ -21,7 +21,9 @@ internal sealed record EmployeeRecord(
     DateOnly HireDate,
     DateOnly? EmploymentEndDate,
     int PriorSeniorityMonths,
-    bool IsFirstJob);
+    bool IsFirstJob,
+    int WorkingTimeNumerator,
+    int WorkingTimeDenominator);
 
 internal sealed record Team(Guid Id, string Name, string? Description, int MemberCount);
 
@@ -122,6 +124,7 @@ internal sealed record AbsenceRequest(
     DateOnly StartDate,
     DateOnly EndDate,
     int WorkingDays,
+    int WorkingMinutes,
     string? Comment,
     string Status,
     DateTimeOffset CreatedAt,
@@ -139,29 +142,45 @@ internal sealed record PendingAbsenceRequest(
     DateOnly StartDate,
     DateOnly EndDate,
     int WorkingDays,
+    int WorkingMinutes,
     string? Comment,
     DateTimeOffset CreatedAt,
-    int? RemainingDays);
+    int DailyMinutes,
+    int? RemainingMinutes);
 
 internal sealed record LeaveBalance(
     int Year,
     DateOnly AsOf,
+    int WorkingTimeNumerator,
+    int WorkingTimeDenominator,
+    int DailyMinutes,
     int AnnualDays,
     int EntitledDays,
-    int EntitledDaysAtYearEnd,
+    int EntitledMinutes,
+    int EntitledMinutesAtYearEnd,
     string Basis,
     int Months,
     DateOnly HigherEntitlementFrom,
-    int AdjustmentDays,
-    int UsedDays,
-    int PendingDays,
-    int RemainingDays,
+    int AdjustmentMinutes,
+    int UsedMinutes,
+    int PendingMinutes,
+    int RemainingMinutes,
     int OnDemandDays,
     int OnDemandLimit,
     int ChildCareDays,
     int ChildCareLimit);
 
-internal sealed record LeaveAdjustment(Guid Id, int Year, int Days, string Reason, Ref CreatedBy, DateTimeOffset CreatedAt);
+internal sealed record LeaveAdjustment(Guid Id, int Year, int Minutes, string Reason, Ref CreatedBy, DateTimeOffset CreatedAt);
+
+internal sealed record MonthlyWorkTime(
+    int Year,
+    int Month,
+    int WorkingDays,
+    int WorkingTimeNumerator,
+    int WorkingTimeDenominator,
+    int NormMinutes,
+    int AbsenceMinutes,
+    long WorkedSeconds);
 
 internal sealed record EmployeeLeave(Ref Employee, LeaveBalance Balance, LeaveAdjustment[] Adjustments, AbsenceRequest[] Requests);
 

@@ -139,7 +139,9 @@ internal static class HttpClientExtensions
         string lastName = "Testowy",
         DateOnly? hireDate = null,
         int priorSeniorityMonths = 0,
-        bool isFirstJob = false)
+        bool isFirstJob = false,
+        int workingTimeNumerator = 1,
+        int workingTimeDenominator = 1)
     {
         var response = await client.PostAsJsonAsync("/api/hr/employees", new
         {
@@ -152,9 +154,34 @@ internal static class HttpClientExtensions
             managerId,
             priorSeniorityMonths,
             isFirstJob,
+            workingTimeNumerator,
+            workingTimeDenominator,
         });
         return await response.ReadAsAsync<EmployeeRecord>();
     }
+
+    /// <summary>Changes only the employee's working time, through the HR API; the client must be signed in as HR.</summary>
+    public static async Task<HttpResponseMessage> SetWorkingTimeAsync(this HttpClient client, Guid employeeId, int numerator, int denominator)
+    {
+        var employee = (await client.GetFromJsonAsync<EmployeeRecord>($"/api/hr/employees/{employeeId}"))!;
+        return await client.PutAsJsonAsync($"/api/hr/employees/{employeeId}", new
+        {
+            employee.FirstName,
+            employee.LastName,
+            employee.HireDate,
+            employee.EmploymentEndDate,
+            TeamId = employee.Team?.Id,
+            PositionId = employee.Position?.Id,
+            ManagerId = employee.Manager?.Id,
+            employee.PriorSeniorityMonths,
+            employee.IsFirstJob,
+            WorkingTimeNumerator = numerator,
+            WorkingTimeDenominator = denominator,
+        });
+    }
+
+    public static async Task<MonthlyWorkTime> GetMonthlyWorkTimeAsync(this HttpClient client, int year, int month) =>
+        (await client.GetFromJsonAsync<MonthlyWorkTime>($"/api/time-tracking/months/{year}/{month}"))!;
 
     public static Task<HttpResponseMessage> RequestAbsenceAsync(
         this HttpClient client, string type, DateOnly startDate, DateOnly endDate, string? comment = null) =>
@@ -195,6 +222,6 @@ internal static class HttpClientExtensions
         (await client.GetFromJsonAsync<EmployeeLeave>($"/api/hr/employees/{employeeId}/leave/{year}"))!;
 
     /// <summary>The client must be signed in as HR.</summary>
-    public static Task<HttpResponseMessage> AddLeaveAdjustmentAsync(this HttpClient client, Guid employeeId, int year, int days, string? reason) =>
-        client.PostAsJsonAsync($"/api/hr/employees/{employeeId}/leave/{year}/adjustments", new { days, reason });
+    public static Task<HttpResponseMessage> AddLeaveAdjustmentAsync(this HttpClient client, Guid employeeId, int year, int minutes, string? reason) =>
+        client.PostAsJsonAsync($"/api/hr/employees/{employeeId}/leave/{year}/adjustments", new { minutes, reason });
 }

@@ -50,4 +50,52 @@ public sealed class MigrationTests(HrSystemApiFactory factory) : IClassFixture<H
 
         Assert.Equal(new DateOnly(2022, 3, 15), hireDate);
     }
+
+    [Fact]
+    public async Task AddPartTime_KeepsExistingEmployeesFullTime_AndCountsTheirLeaveIn8HourDays()
+    {
+        var (employeeId, managerId, requestId, adjustmentId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        var result = await factory.ExecuteDbContextAsync(async db =>
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(Migration.InitialDatabase);
+            await migrator.MigrateAsync("AddDeputies");
+
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO employees (id, first_name, last_name, email, hire_date, prior_seniority_months, is_first_job, created_at)
+                VALUES ({managerId}, 'Anna', 'Kierownik', 'anna@hr.local', '2020-01-01', 0, false, now()),
+                       ({employeeId}, 'Jan', 'Pracownik', 'jan@hr.local', '2020-01-01', 0, false, now());
+                """);
+            // An approved absence in a month closed since: the migration cannot update it.
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO absence_requests (id, employee_id, type, start_date, end_date, working_days, status, created_at)
+                VALUES ({requestId}, {employeeId}, 'annual_leave', '2023-05-08', '2023-05-12', 5, 'pending', now());
+                """);
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE absence_requests SET status = 'approved', decided_at = now(), decided_by_id = {managerId} WHERE id = {requestId}");
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO closed_periods (id, start_date, end_date, closed_at, closed_by_id)
+                VALUES ({Guid.NewGuid()}, '2023-05-01', '2023-05-31', now(), {managerId});
+                """);
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO leave_adjustments (id, employee_id, year, days, reason, created_by_id, created_at)
+                VALUES ({adjustmentId}, {employeeId}, 2023, -3, 'Urlop wykorzystany u poprzedniego pracodawcy', {managerId}, now());
+                """);
+
+            await migrator.MigrateAsync();
+
+            return new
+            {
+                Employee = await db.Employees.Where(e => e.Id == employeeId)
+                    .Select(e => new { e.WorkingTimeNumerator, e.WorkingTimeDenominator }).SingleAsync(),
+                RequestMinutes = await db.AbsenceRequests.Where(r => r.Id == requestId).Select(r => r.WorkingMinutes).SingleAsync(),
+                AdjustmentMinutes = await db.LeaveAdjustments.Where(a => a.Id == adjustmentId).Select(a => a.Minutes).SingleAsync(),
+            };
+        });
+
+        Assert.Equal((1, 1), (result.Employee.WorkingTimeNumerator, result.Employee.WorkingTimeDenominator));
+        Assert.Equal(5 * 480, result.RequestMinutes);
+        Assert.Equal(-3 * 480, result.AdjustmentMinutes);
+    }
 }

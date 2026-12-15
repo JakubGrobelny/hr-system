@@ -1,4 +1,5 @@
 using HrSystem.Domain.Absences;
+using HrSystem.Domain.Employees;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -7,7 +8,8 @@ namespace HrSystem.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Besides what is configured here, the AddAbsences migration adds the exclusion constraint
 /// <c>ex_absence_requests_no_overlap</c> and the trigger <c>trg_absence_requests_check</c> (allowed
-/// status changes, fixed type and period, closed settlement periods).
+/// status changes, fixed type, period and working time, closed settlement periods; AddPartTime
+/// redefines its function).
 /// </summary>
 internal sealed class AbsenceRequestConfiguration : IEntityTypeConfiguration<AbsenceRequest>
 {
@@ -48,6 +50,12 @@ internal sealed class AbsenceRequestConfiguration : IEntityTypeConfiguration<Abs
                 "start_date <= end_date AND extract(year FROM start_date) = extract(year FROM end_date)");
 
             t.HasCheckConstraint("ck_absence_requests_working_days", "working_days BETWEEN 1 AND end_date - start_date + 1");
+
+            // The same working time, at most 8 hours, on each of the days (greatest() only keeps a row
+            // without working days from failing on a division by zero; the check above rejects it).
+            t.HasCheckConstraint(
+                "ck_absence_requests_working_minutes",
+                $"working_minutes BETWEEN working_days AND working_days * {Employee.MinutesPerFullDay} AND working_minutes % greatest(working_days, 1) = 0");
 
             // The decision columns have to match the status: none while pending, decider and time once
             // decided, a comment exactly when rejected, and a cancelled request keeps its approval.

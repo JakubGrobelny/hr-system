@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace HrSystem.Application.Employees;
 
 /// <summary>
-/// HR management of employee records: creating profiles, employment period, leave seniority, team,
-/// position and direct manager. Access is restricted to the HR role at the API level.
+/// HR management of employee records: creating profiles, employment period, leave seniority, working
+/// time, team, position and direct manager. Access is restricted to the HR role at the API level.
 /// </summary>
 public sealed class EmployeeAdministrationService(IAppDbContext db, TimeProvider timeProvider)
 {
@@ -39,6 +39,7 @@ public sealed class EmployeeAdministrationService(IAppDbContext db, TimeProvider
         var employee = new Employee(request.FirstName, request.LastName, request.Email, request.HireDate!.Value);
         employee.SetEmploymentPeriod(request.HireDate.Value, request.EmploymentEndDate);
         employee.SetLeaveSeniority(request.PriorSeniorityMonths, request.IsFirstJob);
+        employee.SetWorkingTime(request.WorkingTimeNumerator, request.WorkingTimeDenominator);
 
         if (await db.Employees.AnyAsync(e => e.Email == employee.Email, cancellationToken))
         {
@@ -61,6 +62,7 @@ public sealed class EmployeeAdministrationService(IAppDbContext db, TimeProvider
         employee.Rename(request.FirstName, request.LastName);
         employee.SetEmploymentPeriod(request.HireDate!.Value, request.EmploymentEndDate);
         employee.SetLeaveSeniority(request.PriorSeniorityMonths, request.IsFirstJob);
+        employee.SetWorkingTime(request.WorkingTimeNumerator, request.WorkingTimeDenominator);
         await AssignAsync(employee, request.TeamId, request.PositionId, request.ManagerId, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);

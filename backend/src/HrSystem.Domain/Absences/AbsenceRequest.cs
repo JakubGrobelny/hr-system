@@ -21,8 +21,12 @@ public sealed class AbsenceRequest : Entity, IAuditableEntity
     /// The working days of the period, which the absence takes; the application counts them from the
     /// holiday calendar.
     /// </param>
+    /// <param name="workingMinutes">
+    /// The minutes the employee would have worked on those days: their daily working time on each.
+    /// </param>
     /// <param name="comment">The employee's note for the approver; optional.</param>
-    public AbsenceRequest(Guid employeeId, AbsenceType type, DateOnly startDate, DateOnly endDate, int workingDays, string? comment)
+    public AbsenceRequest(
+        Guid employeeId, AbsenceType type, DateOnly startDate, DateOnly endDate, int workingDays, int workingMinutes, string? comment)
     {
         if (endDate < startDate)
         {
@@ -45,11 +49,20 @@ public sealed class AbsenceRequest : Entity, IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(workingDays), workingDays, "The period does not have that many days.");
         }
 
+        if (workingMinutes < workingDays
+            || workingMinutes % workingDays != 0
+            || workingMinutes / workingDays > Employee.MinutesPerFullDay)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(workingMinutes), workingMinutes, "The absence takes the same working time, at most 8 hours, on each of its days.");
+        }
+
         EmployeeId = employeeId;
         Type = type;
         StartDate = startDate;
         EndDate = endDate;
         WorkingDays = workingDays;
+        WorkingMinutes = workingMinutes;
         Comment = Guard.Optional(comment, nameof(comment), CommentMaxLength);
         Status = AbsenceRequestStatus.Pending;
     }
@@ -66,8 +79,14 @@ public sealed class AbsenceRequest : Entity, IAuditableEntity
     /// <summary>The last day of the absence, included.</summary>
     public DateOnly EndDate { get; private init; }
 
-    /// <summary>The working days of the period: the days of leave it takes.</summary>
+    /// <summary>The working days of the period: the days it takes.</summary>
     public int WorkingDays { get; private init; }
+
+    /// <summary>
+    /// The working time of those days, as it was when the absence was requested: the leave it takes
+    /// (art. 154² §1), which is counted in hours.
+    /// </summary>
+    public int WorkingMinutes { get; private init; }
 
     public string? Comment { get; private init; }
 

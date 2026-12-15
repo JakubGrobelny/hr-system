@@ -12,8 +12,8 @@ public sealed class LeaveAdjustment : Entity
 {
     public const int ReasonMaxLength = 500;
 
-    /// <summary>The largest correction in either direction.</summary>
-    public const int MaxDays = 100;
+    /// <summary>The largest correction in either direction: 100 days of 8 hours.</summary>
+    public const int MaxMinutes = 100 * Employee.MinutesPerFullDay;
 
     // Required by EF Core.
     private LeaveAdjustment()
@@ -21,16 +21,16 @@ public sealed class LeaveAdjustment : Entity
         Reason = null!;
     }
 
-    public LeaveAdjustment(Guid employeeId, int year, int days, string reason, Guid createdById, DateTimeOffset createdAt)
+    public LeaveAdjustment(Guid employeeId, int year, int minutes, string reason, Guid createdById, DateTimeOffset createdAt)
     {
-        if (days == 0 || Math.Abs(days) > MaxDays)
+        if (minutes == 0 || Math.Abs(minutes) > MaxMinutes)
         {
-            throw new DomainException($"A correction is from 1 to {MaxDays} days, added or taken away.");
+            throw new DomainException($"A correction is from 1 minute to {MaxMinutes / 60} hours, added or taken away.");
         }
 
         EmployeeId = employeeId;
         Year = year;
-        Days = days;
+        Minutes = minutes;
         Reason = Guard.Required(reason, nameof(reason), ReasonMaxLength);
         CreatedById = createdById;
         CreatedAt = createdAt;
@@ -43,8 +43,11 @@ public sealed class LeaveAdjustment : Entity
     /// <summary>The year whose leave it corrects.</summary>
     public int Year { get; private init; }
 
-    /// <summary>Days added (positive) or taken away (negative).</summary>
-    public int Days { get; private init; }
+    /// <summary>
+    /// Minutes of leave added (positive) or taken away (negative). Leave is counted in hours, a day of
+    /// leave being 8 hours (art. 154² §2).
+    /// </summary>
+    public int Minutes { get; private init; }
 
     public string Reason { get; private init; }
 

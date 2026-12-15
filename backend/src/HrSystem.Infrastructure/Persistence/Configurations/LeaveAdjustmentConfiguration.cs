@@ -30,7 +30,7 @@ internal sealed class LeaveAdjustmentConfiguration : IEntityTypeConfiguration<Le
 
         builder.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_leave_adjustments_days", $"days <> 0 AND abs(days) <= {LeaveAdjustment.MaxDays}");
+            t.HasCheckConstraint("ck_leave_adjustments_minutes", $"minutes <> 0 AND abs(minutes) <= {LeaveAdjustment.MaxMinutes}");
             t.HasCheckConstraint("ck_leave_adjustments_reason", "btrim(reason) <> ''");
         });
     }

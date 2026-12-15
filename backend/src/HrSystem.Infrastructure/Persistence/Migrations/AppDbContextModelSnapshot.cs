@@ -117,6 +117,10 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("working_days");
 
+                    b.Property<int>("WorkingMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("working_minutes");
+
                     b.HasKey("Id")
                         .HasName("pk_absence_requests");
 
@@ -139,6 +143,8 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_absence_requests_period", "start_date <= end_date AND extract(year FROM start_date) = extract(year FROM end_date)");
 
                             t.HasCheckConstraint("ck_absence_requests_working_days", "working_days BETWEEN 1 AND end_date - start_date + 1");
+
+                            t.HasCheckConstraint("ck_absence_requests_working_minutes", "working_minutes BETWEEN working_days AND working_days * 480 AND working_minutes % greatest(working_days, 1) = 0");
                         });
                 });
 
@@ -157,13 +163,13 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_id");
 
-                    b.Property<int>("Days")
-                        .HasColumnType("integer")
-                        .HasColumnName("days");
-
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes");
 
                     b.Property<string>("Reason")
                         .IsRequired()
@@ -186,7 +192,7 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("leave_adjustments", null, t =>
                         {
-                            t.HasCheckConstraint("ck_leave_adjustments_days", "days <> 0 AND abs(days) <= 100");
+                            t.HasCheckConstraint("ck_leave_adjustments_minutes", "minutes <> 0 AND abs(minutes) <= 48000");
 
                             t.HasCheckConstraint("ck_leave_adjustments_reason", "btrim(reason) <> ''");
                         });
@@ -317,6 +323,14 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int>("WorkingTimeDenominator")
+                        .HasColumnType("integer")
+                        .HasColumnName("working_time_denominator");
+
+                    b.Property<int>("WorkingTimeNumerator")
+                        .HasColumnType("integer")
+                        .HasColumnName("working_time_numerator");
+
                     b.HasKey("Id")
                         .HasName("pk_employees");
 
@@ -343,6 +357,8 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_employees_manager_not_self", "manager_id <> id");
 
                             t.HasCheckConstraint("ck_employees_prior_seniority", "prior_seniority_months BETWEEN 0 AND 600");
+
+                            t.HasCheckConstraint("ck_employees_working_time", "working_time_denominator BETWEEN 1 AND 16\nAND working_time_numerator BETWEEN 1 AND working_time_denominator\nAND 480 * working_time_numerator % working_time_denominator = 0");
                         });
                 });
 

@@ -28,6 +28,8 @@ type LeaveEmployment =
         /// Whether this is the employee's first job (art. 153 §1): then leave accrues monthly in the
         /// year they were hired.
         IsFirstJob: bool
+        /// The part of full time the employee works; the leave is proportional to it (art. 154 §2).
+        WorkingTime: WorkingTimeFraction
     }
 
 /// An employee's annual leave for a calendar year, as of a day.
@@ -38,7 +40,12 @@ type LeaveEntitlement =
         /// seniority reaches 10 years.
         AnnualDays: int
         /// The days of leave the employee is entitled to in the year, as of the day it was computed for.
+        /// For part-time work, proportionally to the working time fraction, rounded up (art. 154 §2).
         Days: int
+        /// The same in minutes, 8 hours a day (art. 154² §2). Leave is used by the hours of the days off
+        /// (art. 154² §1), so a part-time employee working shorter days gets as many days off as a
+        /// full-time one.
+        Minutes: int
         Basis: LeaveEntitlementBasis
         /// The months the days were computed from: calendar months of employment in the year (Prorated),
         /// completed months of work (Accruing), 12 (Full) or 0 (NotEmployed).
@@ -72,6 +79,8 @@ module internal Entitlement =
         if employment.EndDate.HasValue && employment.EndDate.Value < employment.HireDate then
             invalidArg (nameof employment.EndDate) "The employment ends before it starts."
 
+        Fraction.ensureValid employment.WorkingTime
+
     /// The last day of the `months`-th month counted from `start` (art. 112 of the Civil Code): the day
     /// before the day with the start's number, or the last day of the month if it has no such day.
     let private endOfMonths (start: DateOnly) (months: int) =
@@ -93,8 +102,12 @@ module internal Entitlement =
         let missing = HigherAfterMonths - employment.PriorSeniorityMonths
         if missing <= 0 then employment.HireDate else (endOfMonths employment.HireDate missing).AddDays 1
 
-    /// 1/12 of the annual entitlement per month; an incomplete day of leave is rounded up (art. 155¹ §3).
-    let private proportional annualDays months = (annualDays * months + 11) / 12
+    /// 1/12 of the annual entitlement per month, times the working time fraction. An incomplete day of
+    /// leave is rounded up (art. 154 §2, art. 155¹ §3), once, after both proportions are applied.
+    let private proportional annualDays months (fraction: WorkingTimeFraction) =
+        let numerator = annualDays * months * fraction.Numerator
+        let denominator = 12 * fraction.Denominator
+        (numerator + denominator - 1) / denominator
 
     let compute (employment: LeaveEmployment) (year: int) (asOf: DateOnly) : LeaveEntitlement =
         validate employment
@@ -108,16 +121,19 @@ module internal Entitlement =
         let employedUntil = if employment.EndDate.HasValue then min employment.EndDate.Value yearEnd else yearEnd
         let higherFrom = higherEntitlementFrom employment
 
-        let entitlement annualDays days basis months =
+        let entitlement annualDays months basis =
+            let days = proportional annualDays months employment.WorkingTime
+
             { Year = year
               AnnualDays = annualDays
               Days = days
+              Minutes = days * WorkingTimeFraction.MinutesPerFullDay
               Basis = basis
               Months = months
               HigherEntitlementFrom = higherFrom }
 
         if employedUntil < employedFrom then
-            entitlement StandardDays 0 LeaveEntitlementBasis.NotEmployed 0
+            entitlement StandardDays 0 LeaveEntitlementBasis.NotEmployed
         else
             // Seniority is taken on the day, kept within the employment: reaching 10 years while
             // employed raises the whole year's entitlement (art. 158), and before the hire date the
@@ -126,16 +142,14 @@ module internal Entitlement =
             let annualDays = if higherFrom <= seniorityDay then HigherDays else StandardDays
 
             if employment.IsFirstJob && year = employment.HireDate.Year then
-                let months = completedMonths employment.HireDate (min day employedUntil)
-                entitlement annualDays (proportional annualDays months) LeaveEntitlementBasis.Accruing months
+                entitlement annualDays (completedMonths employment.HireDate (min day employedUntil)) LeaveEntitlementBasis.Accruing
             elif employedFrom > yearStart || employedUntil < yearEnd then
-                let months = calendarMonths employedFrom employedUntil
-                entitlement annualDays (proportional annualDays months) LeaveEntitlementBasis.Prorated months
+                entitlement annualDays (calendarMonths employedFrom employedUntil) LeaveEntitlementBasis.Prorated
             else
-                entitlement annualDays annualDays LeaveEntitlementBasis.Full 12
+                entitlement annualDays 12 LeaveEntitlementBasis.Full
 
-/// Leave under the Polish Labour Code, for an employee working full time from Monday to Friday.
-/// Part-time proration (art. 154 §2) and leave in hours are not supported.
+/// Leave under the Polish Labour Code, for an employee working from Monday to Friday, the same hours
+/// every day: 8 hours times their working time fraction.
 [<AbstractClass; Sealed>]
 type Leave =
 
@@ -165,3 +179,9 @@ type Leave =
         seq { first.DayNumber .. last.DayNumber }
         |> Seq.filter (DateOnly.FromDayNumber >> PolishCalendar.IsWorkingDay)
         |> Seq.length
+
+    /// The minutes of leave a period takes from an employee working `fraction` of full time
+    /// (art. 154² §1): the hours they would have worked on its working days.
+    static member Minutes(first: DateOnly, last: DateOnly, fraction: WorkingTimeFraction) : int =
+        Fraction.ensureValid fraction
+        Leave.WorkingDays(first, last) * fraction.DailyMinutes

@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<TimeEntryService>();
         services.AddScoped<TimerService>();
         services.AddScoped<TimesheetService>();
+        services.AddScoped<MonthlyWorkTimeService>();
         services.AddScoped<Approvers>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<DeputyService>();

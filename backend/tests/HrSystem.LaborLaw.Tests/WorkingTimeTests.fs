@@ -59,6 +59,22 @@ let ``Only holidays on a Saturday make the norm lower than the working days`` (P
     let norm = WorkingTime.Norm(first, last)
     norm.Hours = WorkingTime.HoursPerDay * (norm.WorkingDays - countWhere ((=) DayOfWeek.Saturday) norm.Holidays)
 
+[<Fact>]
+let ``A part-time norm is the full-time norm times the fraction`` () =
+    // December 2026: 160 hours.
+    let norm = WorkingTime.MonthNorm(2026, 12)
+
+    equal (160 * 60) (WorkingTime.NormMinutes(norm, WorkingTimeFraction.Full))
+    equal (80 * 60) (WorkingTime.NormMinutes(norm, { Numerator = 1; Denominator = 2 }))
+    equal (140 * 60) (WorkingTime.NormMinutes(norm, { Numerator = 7; Denominator = 8 }))
+    Assert.Throws<ArgumentException>(fun () -> WorkingTime.NormMinutes(norm, { Numerator = 1; Denominator = 7 }) |> ignore)
+    |> ignore
+
+[<Property>]
+let ``A part-time norm is the employee's daily minutes for each day of the full-time norm`` (Period(first, last)) (Fraction f) =
+    let norm = WorkingTime.Norm(first, last)
+    WorkingTime.NormMinutes(norm, f) = f.DailyMinutes * norm.Hours / WorkingTime.HoursPerDay
+
 [<Property>]
 let ``Working days are the days the calendar calls working days`` (Period(first, last)) =
     let workingDays =

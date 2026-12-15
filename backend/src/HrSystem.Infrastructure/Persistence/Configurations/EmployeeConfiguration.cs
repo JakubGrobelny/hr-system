@@ -44,8 +44,18 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             t.HasCheckConstraint(
                 "ck_employees_prior_seniority",
                 $"prior_seniority_months BETWEEN 0 AND {Employee.MaxPriorSeniorityMonths}");
+
+            // A fraction of full time whose working day is a whole number of minutes.
+            t.HasCheckConstraint(
+                "ck_employees_working_time",
+                $"""
+                working_time_denominator BETWEEN 1 AND {Employee.MaxWorkingTimeDenominator}
+                AND working_time_numerator BETWEEN 1 AND working_time_denominator
+                AND {Employee.MinutesPerFullDay} * working_time_numerator % working_time_denominator = 0
+                """);
         });
 
         builder.Ignore(e => e.FullName);
+        builder.Ignore(e => e.DailyMinutes);
     }
 }

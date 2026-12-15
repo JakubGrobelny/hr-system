@@ -3,6 +3,42 @@ namespace HrSystem.LaborLaw
 open System
 open System.Collections.Generic
 
+/// The part of full time an employee works (wymiar czasu pracy, "etat"), e.g. 1/2 or 3/4. The
+/// employee's norms and annual leave are proportional to it (art. 129 §1, art. 154 §2).
+type WorkingTimeFraction =
+    { Numerator: int
+      Denominator: int }
+
+    /// Full time, 1/1.
+    static member Full = { Numerator = 1; Denominator = 1 }
+
+    /// The minutes of a full-time working day (art. 129 §1: 8 hours); also the minutes of a day of
+    /// leave (art. 154² §2).
+    static member MinutesPerFullDay = 480
+
+    /// The largest denominator accepted, e.g. 15/16.
+    static member MaxDenominator = 16
+
+    /// Whether it is a fraction from 1/16 to 1/1 whose daily norm is a whole number of minutes, so that
+    /// every norm and day of leave computed from it is one too (e.g. 1/7 is not).
+    member this.IsValid =
+        this.Denominator >= 1
+        && this.Denominator <= WorkingTimeFraction.MaxDenominator
+        && this.Numerator >= 1
+        && this.Numerator <= this.Denominator
+        && WorkingTimeFraction.MinutesPerFullDay * this.Numerator % this.Denominator = 0
+
+    /// The daily norm in minutes: 8 hours times the fraction.
+    member this.DailyMinutes = WorkingTimeFraction.MinutesPerFullDay * this.Numerator / this.Denominator
+
+    override this.ToString() = $"{this.Numerator}/{this.Denominator}"
+
+module internal Fraction =
+
+    let ensureValid (fraction: WorkingTimeFraction) =
+        if not fraction.IsValid then
+            invalidArg (nameof fraction) $"{fraction} is not a supported working time fraction."
+
 /// The working time norm (wymiar czasu pracy) of a full-time employee in a period.
 type WorkingTimeNorm =
     {
@@ -53,7 +89,7 @@ module internal Norms =
           WorkingDays = weekdays - weekdayHolidays
           Hours = HoursPerDay * (weekdays - loweringHolidays) }
 
-/// The working time norm of full-time employees.
+/// The working time norm of full-time employees, and of part-time ones in proportion.
 [<AbstractClass; Sealed>]
 type WorkingTime =
 
@@ -67,3 +103,9 @@ type WorkingTime =
     static member MonthNorm(year: int, month: int) : WorkingTimeNorm =
         let first = DateOnly(year, month, 1)
         Norms.compute first (first.AddMonths(1).AddDays(-1))
+
+    /// The norm in minutes of an employee working `fraction` of full time: the full-time norm times
+    /// the fraction. It is a whole number of minutes, as the full-time norm is a multiple of 8 hours.
+    static member NormMinutes(norm: WorkingTimeNorm, fraction: WorkingTimeFraction) : int =
+        Fraction.ensureValid fraction
+        norm.Hours * 60 * fraction.Numerator / fraction.Denominator

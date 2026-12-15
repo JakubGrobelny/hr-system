@@ -9,8 +9,19 @@ namespace HrSystem.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/time-tracking")]
-public sealed class TimeTrackingController(TimeEntryService entries, TimerService timer) : ControllerBase
+public sealed class TimeTrackingController(TimeEntryService entries, TimerService timer, MonthlyWorkTimeService months)
+    : ControllerBase
 {
+    /// <summary>
+    /// The signed-in employee's working time in a month: their norm (full-time norm times their working
+    /// time fraction), the approved absences that lower it, and the time worked.
+    /// </summary>
+    [HttpGet("months/{year:int}/{month:int:range(1,12)}")]
+    [ProducesResponseType<MonthlyWorkTimeDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<MonthlyWorkTimeDto> GetMonth(int year, int month, CancellationToken cancellationToken) =>
+        months.GetAsync(year, month, cancellationToken);
+
     /// <summary>Active projects the signed-in employee is a member of, i.e. can register time in.</summary>
     [HttpGet("projects")]
     [ProducesResponseType<IReadOnlyList<TimeTrackingProjectDto>>(StatusCodes.Status200OK)]

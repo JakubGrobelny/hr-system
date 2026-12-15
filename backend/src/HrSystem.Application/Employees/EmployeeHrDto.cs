@@ -10,6 +10,8 @@ namespace HrSystem.Application.Employees;
 /// </summary>
 /// <param name="PriorSeniorityMonths">Months of earlier work and education counted towards seniority.</param>
 /// <param name="IsFirstJob">The employee's first job: leave accrues monthly in the year they were hired.</param>
+/// <param name="WorkingTimeNumerator">The part of full time the employee works, e.g. 3 of 3/4.</param>
+/// <param name="WorkingTimeDenominator">The denominator of the fraction, e.g. 4 of 3/4.</param>
 public sealed record EmployeeHrDto(
     Guid Id,
     string FirstName,
@@ -22,7 +24,9 @@ public sealed record EmployeeHrDto(
     DateOnly HireDate,
     DateOnly? EmploymentEndDate,
     int PriorSeniorityMonths,
-    bool IsFirstJob)
+    bool IsFirstJob,
+    int WorkingTimeNumerator,
+    int WorkingTimeDenominator)
 {
     public static Expression<Func<Employee, EmployeeHrDto>> Projection(DateOnly today) =>
         e => new EmployeeHrDto(
@@ -37,5 +41,7 @@ public sealed record EmployeeHrDto(
             e.HireDate,
             e.EmploymentEndDate,
             e.PriorSeniorityMonths,
-            e.IsFirstJob);
+            e.IsFirstJob,
+            e.WorkingTimeNumerator,
+            e.WorkingTimeDenominator);
 }

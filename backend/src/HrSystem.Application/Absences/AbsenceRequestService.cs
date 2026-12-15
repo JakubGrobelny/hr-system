@@ -77,10 +77,18 @@ public sealed class AbsenceRequestService(
             throw new DomainException("Leave on demand is requested at the latest on its first day.");
         }
 
-        // An invalid period is rejected by the constructor before its working days would matter.
+        // An invalid period is rejected by the constructor before its working days would matter. The
+        // absence takes the employee's current working time on each of its working days.
         var isValidPeriod = startDate <= endDate && startDate.Year == endDate.Year;
+        var workingTime = await balances.GetWorkingTimeAsync(me, cancellationToken);
         var absence = new AbsenceRequest(
-            me, type, startDate, endDate, isValidPeriod ? Leave.WorkingDays(startDate, endDate) : 0, request.Comment);
+            me,
+            type,
+            startDate,
+            endDate,
+            isValidPeriod ? Leave.WorkingDays(startDate, endDate) : 0,
+            isValidPeriod ? Leave.Minutes(startDate, endDate, workingTime) : 0,
+            request.Comment);
 
         var employment = await db.Employees
             .Where(e => e.Id == me)
@@ -180,8 +188,11 @@ public sealed class AbsenceRequestService(
                 r.StartDate,
                 r.EndDate,
                 r.WorkingDays,
+                r.WorkingMinutes,
                 r.Comment,
                 r.CreatedAt,
+                r.Employee.WorkingTimeNumerator,
+                r.Employee.WorkingTimeDenominator,
             })
             .ToListAsync(cancellationToken);
 
@@ -193,7 +204,7 @@ public sealed class AbsenceRequestService(
                      .Select(r => (r.Employee.Id, r.StartDate.Year))
                      .Distinct())
         {
-            remaining[key] = (await balances.GetAsync(key.Id, key.Year, today, cancellationToken)).RemainingDays;
+            remaining[key] = (await balances.GetAsync(key.Id, key.Year, today, cancellationToken)).RemainingMinutes;
         }
 
         return pending
@@ -204,9 +215,11 @@ public sealed class AbsenceRequestService(
                 r.StartDate,
                 r.EndDate,
                 r.WorkingDays,
+                r.WorkingMinutes,
                 r.Comment,
                 r.CreatedAt,
-                remaining.TryGetValue((r.Employee.Id, r.StartDate.Year), out var days) ? days : null))
+                new WorkingTimeFraction(r.WorkingTimeNumerator, r.WorkingTimeDenominator).DailyMinutes,
+                remaining.TryGetValue((r.Employee.Id, r.StartDate.Year), out var minutes) ? minutes : null))
             .ToList();
     }
 
@@ -257,6 +270,7 @@ public sealed class AbsenceRequestService(
                 r.StartDate,
                 r.EndDate,
                 r.WorkingDays,
+                r.WorkingMinutes,
                 r.Comment,
                 r.Status,
                 r.CreatedAt,
@@ -275,6 +289,7 @@ public sealed class AbsenceRequestService(
                 r.StartDate,
                 r.EndDate,
                 r.WorkingDays,
+                r.WorkingMinutes,
                 r.Comment,
                 r.Status,
                 r.CreatedAt,

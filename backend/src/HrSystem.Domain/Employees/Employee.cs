@@ -17,6 +17,15 @@ public sealed class Employee : Entity, IAuditableEntity
     /// <summary>The longest prior seniority that can be entered: 50 years.</summary>
     public const int MaxPriorSeniorityMonths = 600;
 
+    /// <summary>
+    /// The minutes of a full-time working day (art. 129 §1 of the Labour Code: 8 hours), which are
+    /// also the minutes of a day of leave (art. 154² §2).
+    /// </summary>
+    public const int MinutesPerFullDay = 480;
+
+    /// <summary>The largest denominator of the working time fraction, e.g. 15/16.</summary>
+    public const int MaxWorkingTimeDenominator = 16;
+
     // Required by EF Core.
     private Employee()
     {
@@ -56,6 +65,18 @@ public sealed class Employee : Entity, IAuditableEntity
     /// accrues after each month of work (art. 153 §1).
     /// </summary>
     public bool IsFirstJob { get; private set; }
+
+    /// <summary>
+    /// The numerator of the part of full time the employee works (wymiar etatu), e.g. 3 of 3/4. The
+    /// employee's working time norms and annual leave are proportional to it.
+    /// </summary>
+    public int WorkingTimeNumerator { get; private set; } = 1;
+
+    /// <summary>The denominator of the working time fraction, e.g. 4 of 3/4.</summary>
+    public int WorkingTimeDenominator { get; private set; } = 1;
+
+    /// <summary>The employee's working day in minutes: 8 hours times the working time fraction.</summary>
+    public int DailyMinutes => MinutesPerFullDay * WorkingTimeNumerator / WorkingTimeDenominator;
 
     public Guid? TeamId { get; private set; }
 
@@ -112,6 +133,29 @@ public sealed class Employee : Entity, IAuditableEntity
         IsFirstJob = isFirstJob;
     }
 
+    /// <summary>
+    /// Sets the part of full time the employee works, stored in lowest terms. A working day has to be
+    /// a whole number of minutes, so that every norm and day of leave computed from it is one too.
+    /// A change applies to the leave of the whole year it is made in; HR corrects it if needed.
+    /// </summary>
+    public void SetWorkingTime(int numerator, int denominator)
+    {
+        if (denominator is < 1 or > MaxWorkingTimeDenominator || numerator < 1 || numerator > denominator)
+        {
+            throw new DomainException($"The working time is a fraction from 1/{MaxWorkingTimeDenominator} to 1/1 of full time.");
+        }
+
+        if (MinutesPerFullDay * numerator % denominator != 0)
+        {
+            throw new DomainException(
+                $"A working time of {numerator}/{denominator} gives a working day that is not a whole number of minutes.");
+        }
+
+        var divisor = GreatestCommonDivisor(numerator, denominator);
+        WorkingTimeNumerator = numerator / divisor;
+        WorkingTimeDenominator = denominator / divisor;
+    }
+
     public void AssignTo(Guid? teamId, Guid? positionId)
     {
         TeamId = teamId;
@@ -131,6 +175,8 @@ public sealed class Employee : Entity, IAuditableEntity
 
         ManagerId = managerId;
     }
+
+    private static int GreatestCommonDivisor(int a, int b) => b == 0 ? a : GreatestCommonDivisor(b, a % b);
 
     private static string NormalizeEmail(string email)
     {
