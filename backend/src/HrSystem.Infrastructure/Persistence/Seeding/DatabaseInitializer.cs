@@ -4,6 +4,7 @@ using HrSystem.Domain.Employees;
 using HrSystem.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -24,6 +25,7 @@ internal sealed record SeedUser(
 /// </summary>
 public sealed class DatabaseInitializer(
     AppDbContext db,
+    IConfiguration configuration,
     UserManager<ApplicationUser> userManager,
     RoleManager<IdentityRole<Guid>> roleManager,
     IOptions<SeedOptions> options,
@@ -41,8 +43,9 @@ public sealed class DatabaseInitializer(
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        await db.Database.MigrateAsync(cancellationToken);
+        await MigrateAsync(cancellationToken);
 
+        // Seeding, like the rest of the application, works with the application's own privileges.
         await SeedRolesAsync();
         await SeedAdministratorAsync();
 
@@ -55,6 +58,25 @@ public sealed class DatabaseInitializer(
         {
             await SeedDemoDataAsync(cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Applies pending migrations through the migrations connection when one is configured: the
+    /// application's own database role may not change the schema.
+    /// </summary>
+    private async Task MigrateAsync(CancellationToken cancellationToken)
+    {
+        var connectionString = configuration.GetConnectionString(DependencyInjection.MigrationsConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            await db.Database.MigrateAsync(cancellationToken);
+            return;
+        }
+
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseDatabase(connectionString);
+        await using var migrations = new AppDbContext(options.Options, timeProvider);
+        await migrations.Database.MigrateAsync(cancellationToken);
     }
 
     private async Task SeedRolesAsync()

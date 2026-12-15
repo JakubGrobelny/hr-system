@@ -68,10 +68,10 @@ public sealed class DeputyDatabaseTests(HrSystemApiFactory factory) : IClassFixt
         var revokedAgain = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () => ExecuteSqlAsync(
             $"UPDATE deputy_assignments SET revoked_at = now() + interval '1 day' WHERE id = {assignment.Id}"));
         var deleted = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"DELETE FROM deputy_assignments WHERE id = {assignment.Id}"));
+            ExecuteSqlAsOwnerAsync($"DELETE FROM deputy_assignments WHERE id = {assignment.Id}"));
         // CASCADE, because notifications reference the table; the trigger stops it before anything is emptied.
         var truncated = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"TRUNCATE deputy_assignments CASCADE"));
+            ExecuteSqlAsOwnerAsync($"TRUNCATE deputy_assignments CASCADE"));
 
         Assert.All(
             [extended, revokedAndShortened, restored, revokedAgain, deleted, truncated],
@@ -146,6 +146,11 @@ public sealed class DeputyDatabaseTests(HrSystemApiFactory factory) : IClassFixt
 
     private Task ExecuteSqlAsync(FormattableString sql) =>
         factory.ExecuteDbContextAsync(db => db.Database.ExecuteSqlAsync(sql));
+
+    // For changes the application's role has no privilege for (DatabaseRolesTests): the trigger
+    // stops them even for the owner.
+    private Task ExecuteSqlAsOwnerAsync(FormattableString sql) =>
+        factory.ExecuteAsOwnerAsync(db => db.Database.ExecuteSqlAsync(sql));
 
     private Task AddAsync(object entity) =>
         factory.ExecuteDbContextAsync(db =>

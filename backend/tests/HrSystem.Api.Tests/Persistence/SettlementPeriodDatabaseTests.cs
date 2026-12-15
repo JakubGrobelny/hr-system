@@ -53,11 +53,11 @@ public sealed class SettlementPeriodDatabaseTests(HrSystemApiFactory factory) : 
         var period = await CloseAsync(2024, 3, people.ManagerId);
 
         var changed = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"UPDATE closed_periods SET closed_at = now() WHERE id = {period.Id}"));
+            ExecuteSqlAsOwnerAsync($"UPDATE closed_periods SET closed_at = now() WHERE id = {period.Id}"));
         var deleted = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"DELETE FROM closed_periods WHERE id = {period.Id}"));
+            ExecuteSqlAsOwnerAsync($"DELETE FROM closed_periods WHERE id = {period.Id}"));
         var truncated = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"TRUNCATE closed_periods"));
+            ExecuteSqlAsOwnerAsync($"TRUNCATE closed_periods"));
 
         Assert.All([changed, deleted, truncated], error => Assert.Equal("ck_closed_periods_final", error.ConstraintName));
     }
@@ -173,6 +173,11 @@ public sealed class SettlementPeriodDatabaseTests(HrSystemApiFactory factory) : 
 
     private Task ExecuteSqlAsync(FormattableString sql) =>
         factory.ExecuteDbContextAsync(db => db.Database.ExecuteSqlAsync(sql));
+
+    // For changes the application's role has no privilege for (DatabaseRolesTests): the trigger
+    // stops them even for the owner.
+    private Task ExecuteSqlAsOwnerAsync(FormattableString sql) =>
+        factory.ExecuteAsOwnerAsync(db => db.Database.ExecuteSqlAsync(sql));
 
     private Task AddAsync(object entity) =>
         factory.ExecuteDbContextAsync(db =>

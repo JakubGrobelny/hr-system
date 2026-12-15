@@ -1,3 +1,4 @@
+using HrSystem.Infrastructure;
 using HrSystem.Infrastructure.Identity;
 using HrSystem.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -25,19 +26,22 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
     public const string EmployeeEmail = "employee@hr.local";
     public const string Password = "Test123!";
 
-    private string? _connectionString;
+    private TestDatabase? _database;
 
     /// <summary>The API's clock; tests of time-dependent features move it forward.</summary>
     public TestClock Clock { get; } = new();
 
     public async Task InitializeAsync()
     {
-        _connectionString = await PostgresServer.CreateDatabaseAsync();
+        _database = await PostgresServer.CreateDatabaseAsync();
     }
 
     Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
 
-    /// <summary>Runs <paramref name="action"/> with a new <see cref="AppDbContext"/>, e.g. to arrange data or inspect the database.</summary>
+    /// <summary>
+    /// Runs <paramref name="action"/> with a new <see cref="AppDbContext"/>, e.g. to arrange data or
+    /// inspect the database. It connects as the API does, with the application's privileges.
+    /// </summary>
     public async Task<T> ExecuteDbContextAsync<T>(Func<AppDbContext, Task<T>> action)
     {
         await using var scope = Services.CreateAsyncScope();
@@ -50,6 +54,28 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
         await using var scope = Services.CreateAsyncScope();
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> with a new <see cref="AppDbContext"/> connected as the schema
+    /// owner (through <c>hr_migrator</c>), e.g. to apply migrations or to check that a trigger also
+    /// stops changes the application's role has no privilege for.
+    /// </summary>
+    public async Task<T> ExecuteAsOwnerAsync<T>(Func<AppDbContext, Task<T>> action)
+    {
+        var database = _database ?? throw new InvalidOperationException("The test database is created in InitializeAsync.");
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseDatabase(database.Migrations);
+        await using var db = new AppDbContext(options.Options, Clock);
+        return await action(db);
+    }
+
+    /// <inheritdoc cref="ExecuteAsOwnerAsync{T}"/>
+    public Task ExecuteAsOwnerAsync(Func<AppDbContext, Task> action) =>
+        ExecuteAsOwnerAsync(async db =>
+        {
+            await action(db);
+            return true;
+        });
 
     /// <summary>
     /// Creates another user account with an employee profile and the given roles, e.g. a second
@@ -87,11 +113,12 @@ public sealed class HrSystemApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var connectionString = _connectionString
+        var database = _database
             ?? throw new InvalidOperationException("The test database is created in InitializeAsync, before the host starts.");
 
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Database", connectionString);
+        builder.UseSetting("ConnectionStrings:Database", database.Application);
+        builder.UseSetting("ConnectionStrings:Migrations", database.Migrations);
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", Password);
         builder.UseSetting("Seed:DemoUsers", "true");

@@ -17,7 +17,14 @@ namespace HrSystem.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>The application's connection: a role that reads and changes data (hr_app).</summary>
     public const string ConnectionStringName = "Database";
+
+    /// <summary>
+    /// Optional connection for applying migrations: a role that may change the schema (hr_migrator).
+    /// Without it, migrations go through <see cref="ConnectionStringName"/>.
+    /// </summary>
+    public const string MigrationsConnectionStringName = "Migrations";
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
@@ -32,17 +39,7 @@ public static class DependencyInjection
                 throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
             }
 
-            options
-                .UseNpgsql(connectionString, npgsql =>
-                {
-                    // C# enums stored as PostgreSQL enum types (labels in snake_case, e.g. 'active').
-                    npgsql.MapEnum<ProjectStatus>("project_status");
-                    npgsql.MapEnum<TimesheetStatus>("timesheet_status");
-                    npgsql.MapEnum<NotificationType>("notification_type");
-                    npgsql.MapEnum<AbsenceType>("absence_type");
-                    npgsql.MapEnum<AbsenceRequestStatus>("absence_request_status");
-                })
-                .UseSnakeCaseNamingConvention();
+            options.UseDatabase(connectionString);
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
@@ -74,6 +71,23 @@ public static class DependencyInjection
 
         return services;
     }
+
+    /// <summary>
+    /// Configures <see cref="AppDbContext"/> for PostgreSQL. The application's and the migrations'
+    /// connections differ only in the connection string.
+    /// </summary>
+    public static DbContextOptionsBuilder UseDatabase(this DbContextOptionsBuilder options, string connectionString) =>
+        options
+            .UseNpgsql(connectionString, npgsql =>
+            {
+                // C# enums stored as PostgreSQL enum types (labels in snake_case, e.g. 'active').
+                npgsql.MapEnum<ProjectStatus>("project_status");
+                npgsql.MapEnum<TimesheetStatus>("timesheet_status");
+                npgsql.MapEnum<NotificationType>("notification_type");
+                npgsql.MapEnum<AbsenceType>("absence_type");
+                npgsql.MapEnum<AbsenceRequestStatus>("absence_request_status");
+            })
+            .UseSnakeCaseNamingConvention();
 
     /// <summary>
     /// Applies migrations and seeds required data. Called once at application startup.

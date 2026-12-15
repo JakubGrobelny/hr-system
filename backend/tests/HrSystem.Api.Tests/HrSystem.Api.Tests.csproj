@@ -21,4 +21,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The Docker database's role script; the test database container runs it too. -->
+    <None Include="..\..\..\db\init\01-roles.sh" Link="Database\01-roles.sh" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

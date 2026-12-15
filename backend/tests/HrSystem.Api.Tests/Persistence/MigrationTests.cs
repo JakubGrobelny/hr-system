@@ -7,13 +7,14 @@ namespace HrSystem.Api.Tests.Persistence;
 
 /// <summary>
 /// Runs in its own database (own fixture), because reverting the migrations drops all the data.
+/// Migrations change the schema, so they run as its owner, as the API's migration step does.
 /// </summary>
 public sealed class MigrationTests(HrSystemApiFactory factory) : IClassFixture<HrSystemApiFactory>
 {
     [Fact]
     public async Task AllMigrations_CanBeRevertedAndAppliedAgain()
     {
-        await factory.ExecuteDbContextAsync(async db =>
+        await factory.ExecuteAsOwnerAsync(async db =>
         {
             var migrator = db.GetService<IMigrator>();
 
@@ -31,7 +32,7 @@ public sealed class MigrationTests(HrSystemApiFactory factory) : IClassFixture<H
     {
         var employeeId = Guid.NewGuid();
 
-        var hireDate = await factory.ExecuteDbContextAsync(async db =>
+        var hireDate = await factory.ExecuteAsOwnerAsync(async db =>
         {
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Migration.InitialDatabase);
@@ -56,7 +57,7 @@ public sealed class MigrationTests(HrSystemApiFactory factory) : IClassFixture<H
     {
         var (employeeId, managerId, requestId, adjustmentId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
-        var result = await factory.ExecuteDbContextAsync(async db =>
+        var result = await factory.ExecuteAsOwnerAsync(async db =>
         {
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Migration.InitialDatabase);

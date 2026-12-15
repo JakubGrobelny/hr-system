@@ -6,12 +6,17 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: hr_system
+      # Superuser, for administration and backups only.
       POSTGRES_USER: hr
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hr}
+      # Login roles created by db/init/01-roles.sh on the first start of an empty volume.
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:-migrator}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:-api}
     ports:
       - "5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hr -d hr_system"]
       interval: 5s
@@ -25,7 +30,9 @@ services:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       # Trust X-Forwarded-* headers set by nginx (scheme, client IP).
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-      ConnectionStrings__Database: "Host=db;Port=5432;Database=hr_system;Username=hr;Password=${POSTGRES_PASSWORD:-hr}"
+      # The API works as hr_api (data only) and applies migrations on startup as hr_migrator.
+      ConnectionStrings__Database: "Host=db;Port=5432;Database=hr_system;Username=hr_api;Password=${DB_API_PASSWORD:-api}"
+      ConnectionStrings__Migrations: "Host=db;Port=5432;Database=hr_system;Username=hr_migrator;Password=${DB_MIGRATOR_PASSWORD:-migrator}"
       Seed__AdminEmail: ${ADMIN_EMAIL:-admin@hr.local}
       Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin123!}
       Seed__DemoUsers: ${SEED_DEMO_USERS:-true}

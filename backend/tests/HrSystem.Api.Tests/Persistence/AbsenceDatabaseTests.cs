@@ -115,7 +115,7 @@ public sealed class AbsenceDatabaseTests(HrSystemApiFactory factory) : IClassFix
         var cancelled = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
             ExecuteSqlAsync($"UPDATE absence_requests SET status = 'cancelled', cancelled_at = now() WHERE id = {approved.Id}"));
         var deleted = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"DELETE FROM absence_requests WHERE id = {approved.Id}"));
+            ExecuteSqlAsOwnerAsync($"DELETE FROM absence_requests WHERE id = {approved.Id}"));
 
         Assert.All([added, overlapping, cancelled, deleted], error => Assert.Equal("ck_absence_requests_period_closed", error.ConstraintName));
 
@@ -146,11 +146,11 @@ public sealed class AbsenceDatabaseTests(HrSystemApiFactory factory) : IClassFix
         await AddAsync(adjustment);
 
         var changed = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"UPDATE leave_adjustments SET minutes = 30 WHERE id = {adjustment.Id}"));
+            ExecuteSqlAsOwnerAsync($"UPDATE leave_adjustments SET minutes = 30 WHERE id = {adjustment.Id}"));
         var deleted = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"DELETE FROM leave_adjustments WHERE id = {adjustment.Id}"));
+            ExecuteSqlAsOwnerAsync($"DELETE FROM leave_adjustments WHERE id = {adjustment.Id}"));
         var truncated = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () =>
-            ExecuteSqlAsync($"TRUNCATE leave_adjustments"));
+            ExecuteSqlAsOwnerAsync($"TRUNCATE leave_adjustments"));
         var zero = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () => InsertAdjustmentAsync(people, 0));
         var tooLarge = await DatabaseAssert.RejectsAsync(PostgresErrorCodes.CheckViolation, () => InsertAdjustmentAsync(people, -48001));
 
@@ -254,6 +254,11 @@ public sealed class AbsenceDatabaseTests(HrSystemApiFactory factory) : IClassFix
 
     private Task ExecuteSqlAsync(FormattableString sql) =>
         factory.ExecuteDbContextAsync(db => db.Database.ExecuteSqlAsync(sql));
+
+    // For changes the application's role has no privilege for (DatabaseRolesTests): the trigger
+    // stops them even for the owner.
+    private Task ExecuteSqlAsOwnerAsync(FormattableString sql) =>
+        factory.ExecuteAsOwnerAsync(db => db.Database.ExecuteSqlAsync(sql));
 
     private Task AddAsync(object entity) =>
         factory.ExecuteDbContextAsync(db =>
