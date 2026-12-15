@@ -12,7 +12,8 @@ namespace HrSystem.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/absences")]
-public sealed class AbsencesController(AbsenceRequestService absences, TimeProvider timeProvider) : ControllerBase
+public sealed class AbsencesController(
+    AbsenceRequestService absences, AbsenceCalendarService calendar, TimeProvider timeProvider) : ControllerBase
 {
     /// <summary>The signed-in employee's requests starting in <paramref name="year"/> (default: this year).</summary>
     [HttpGet]
@@ -39,6 +40,17 @@ public sealed class AbsencesController(AbsenceRequestService absences, TimeProvi
         var absence = await absences.CreateAsync(request, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = absence.Id }, absence);
     }
+
+    /// <summary>
+    /// The absence calendar: approved and pending absences of a team's employees, or of everyone's,
+    /// in a range of at most a year. Their types are visible only to the employee, their approvers
+    /// and HR.
+    /// </summary>
+    [HttpGet("calendar")]
+    [ProducesResponseType<AbsenceCalendarDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<AbsenceCalendarDto> GetCalendar([FromQuery] AbsenceCalendarQuery query, CancellationToken cancellationToken) =>
+        calendar.GetAsync(query, cancellationToken);
 
     /// <summary>Requests waiting for the signed-in user's decision.</summary>
     [HttpGet("pending")]

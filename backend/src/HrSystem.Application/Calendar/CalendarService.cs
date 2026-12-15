@@ -15,15 +15,18 @@ public sealed record CalendarRangeQuery([Required] DateOnly? From, [Required] Da
 {
     public const int MaxDays = 366;
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) => ValidateRange(From, To);
+
+    /// <summary>The rules of a range of calendar days, for every query that has one.</summary>
+    public static IEnumerable<ValidationResult> ValidateRange(DateOnly? from, DateOnly? to)
     {
-        if (From is { } from && To is { } to && (to < from || to.DayNumber - from.DayNumber >= MaxDays))
+        if (from is { } start && to is { } end && (end < start || end.DayNumber - start.DayNumber >= MaxDays))
         {
             yield return new ValidationResult(
                 $"The range has to end on or after its start and cover at most {MaxDays} days.", [nameof(To)]);
         }
 
-        if (From?.Year < PolishCalendar.MinYear)
+        if (from?.Year < PolishCalendar.MinYear)
         {
             yield return new ValidationResult($"The calendar starts in {PolishCalendar.MinYear}.", [nameof(From)]);
         }

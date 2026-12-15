@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<SettlementPeriodService>();
         services.AddScoped<LeaveBalances>();
         services.AddScoped<AbsenceRequestService>();
+        services.AddScoped<AbsenceCalendarService>();
         services.AddScoped<LeaveAdministrationService>();
 
         return services;

@@ -135,6 +135,12 @@ internal sealed record AbsenceRequest(
     bool CanCancel,
     bool CanDecide);
 
+internal sealed record AbsenceCalendar(DateOnly From, DateOnly To, AbsenceCalendarRow[] Employees);
+
+internal sealed record AbsenceCalendarRow(Ref Employee, Ref? Team, bool CanSeeDetails, bool CanReview, AbsenceCalendarEntry[] Absences);
+
+internal sealed record AbsenceCalendarEntry(Guid Id, DateOnly StartDate, DateOnly EndDate, string? Type, string Status);
+
 internal sealed record PendingAbsenceRequest(
     Guid Id,
     Ref Employee,

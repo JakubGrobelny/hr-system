@@ -191,6 +191,12 @@ internal static class HttpClientExtensions
         this HttpClient client, string type, DateOnly startDate, DateOnly endDate, string? comment = null) =>
         await (await client.RequestAbsenceAsync(type, startDate, endDate, comment)).ReadAsAsync<AbsenceRequest>();
 
+    public static Task<HttpResponseMessage> GetAbsenceCalendarResponseAsync(this HttpClient client, DateOnly from, DateOnly to, Guid? teamId = null) =>
+        client.GetAsync($"/api/absences/calendar?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}{(teamId is { } id ? $"&teamId={id}" : "")}");
+
+    public static async Task<AbsenceCalendar> GetAbsenceCalendarAsync(this HttpClient client, DateOnly from, DateOnly to, Guid? teamId = null) =>
+        await (await client.GetAbsenceCalendarResponseAsync(from, to, teamId)).ReadAsAsync<AbsenceCalendar>();
+
     public static async Task<LeaveBalance> GetLeaveBalanceAsync(this HttpClient client, int year) =>
         (await client.GetFromJsonAsync<LeaveBalance>($"/api/absences/balance?year={year}"))!;
 
