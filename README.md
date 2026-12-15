@@ -18,7 +18,7 @@ See [docs/architecture.md](docs/architecture.md) for a description of the archit
 ```
 backend/                     ASP.NET Core solution (HrSystem.slnx)
   src/HrSystem.Domain/         entities and business rules (no dependencies)
-  src/HrSystem.LaborLaw/       F# library: Polish public holidays, working time norms, annual leave
+  src/HrSystem.LaborLaw/       F# library: Polish public holidays, working time norms, annual leave (also part-time)
   src/HrSystem.Application/    use cases (application services), DTOs, abstractions
   src/HrSystem.Infrastructure/ EF Core + PostgreSQL, ASP.NET Core Identity, migrations, seeding
   src/HrSystem.Api/            REST controllers, authentication/authorization, error handling
@@ -78,6 +78,9 @@ timesheets and absence requests follows this reporting line, set by HR, not the 
 manager can name a deputy who approves for them during a set period (Do zatwierdzenia → Wyznacz
 zastępcę); HR can do it for any manager (Dane kadrowe → Zastępstwa). The Manager role only allows
 creating projects.
+
+HR sets each employee's working time (Dane kadrowe → Pracownicy → Wymiar czasu pracy). Part-time
+employees get proportional annual leave and working time norms; leave is counted in hours.
 
 Change these passwords (`.env`) and set `SEED_DEMO_USERS=false` for any non-local deployment.
 
