@@ -19,6 +19,19 @@ export const absenceTypeLabels: Record<AbsenceType, string> = {
   SickLeave: 'Zwolnienie lekarskie',
 }
 
+/** Mantine colors of the types in the absence calendar. */
+export const absenceTypeColors: Record<AbsenceType, string> = {
+  AnnualLeave: 'blue',
+  OnDemandLeave: 'indigo',
+  ChildCareLeave: 'grape',
+  OccasionalLeave: 'teal',
+  UnpaidLeave: 'orange',
+  SickLeave: 'red',
+}
+
+/** The color of an absence whose type the signed-in user may not see. */
+export const hiddenAbsenceColor = 'gray'
+
 /** What the request form says about each type. */
 export const absenceTypeHints: Record<AbsenceType, string> = {
   AnnualLeave: 'Pomniejsza roczny limit urlopu.',

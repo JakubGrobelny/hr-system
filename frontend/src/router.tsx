@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireRole } from './auth/RequireRole'
+import { AbsenceCalendarPage } from './features/absenceCalendar/AbsenceCalendarPage'
 import { AbsencesPage } from './features/absences/AbsencesPage'
 import { UsersPage } from './features/admin/UsersPage'
 import { AbsenceApprovalPage } from './features/approvals/AbsenceApprovalPage'
@@ -28,6 +29,7 @@ const pages: Partial<Record<ModuleKey, ReactNode>> = {
   timeTracking: <TimeTrackingPage />,
   absences: <AbsencesPage />,
   approvals: <ApprovalsPage />,
+  absenceCalendar: <AbsenceCalendarPage />,
   organization: <OrganizationPage />,
   projects: <ProjectsPage />,
   hr: <HrPage />,

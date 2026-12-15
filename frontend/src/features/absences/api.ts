@@ -126,6 +126,35 @@ export interface EmployeeLeave {
   requests: AbsenceRequest[]
 }
 
+/** An approved or pending absence in the absence calendar. */
+export interface AbsenceCalendarEntry {
+  id: string
+  /** The whole period (yyyy-mm-dd), also where it reaches beyond the requested range. */
+  startDate: string
+  endDate: string
+  /** Null when the signed-in user may not see it: only that the employee is away. */
+  type: AbsenceType | null
+  status: Extract<AbsenceRequestStatus, 'Approved' | 'Pending'>
+}
+
+export interface AbsenceCalendarRow {
+  employee: EntityRef
+  team: EntityRef | null
+  /** The signed-in user sees the types: it is them, they decide on the employee's requests, or they are HR. */
+  canSeeDetails: boolean
+  /** The signed-in user decides on the employee's requests, so they can open them. */
+  canReview: boolean
+  /** By start date. */
+  absences: AbsenceCalendarEntry[]
+}
+
+/** Who is away when: everyone employed on a day from `from` to `to`, by last name. */
+export interface AbsenceCalendar {
+  from: string
+  to: string
+  employees: AbsenceCalendarRow[]
+}
+
 export interface CreateAbsenceRequest {
   type: AbsenceType
   startDate: string
@@ -146,6 +175,7 @@ export const absenceKeys = {
   pending: ['absences', 'pending'] as const,
   detail: (id: string) => ['absences', 'detail', id] as const,
   employeeLeave: (employeeId: string, year: number) => ['absences', 'employee', employeeId, year] as const,
+  calendar: (from: string, to: string, teamId: string | null) => ['absences', 'calendar', from, to, teamId] as const,
 }
 
 export const absencesApi = {
@@ -158,6 +188,9 @@ export const absencesApi = {
   getById: (id: string) => api.get<AbsenceRequest>(`/api/absences/${id}`),
   approve: (id: string) => api.post<AbsenceRequest>(`/api/absences/${id}/approve`),
   reject: (id: string, comment: string) => api.post<AbsenceRequest>(`/api/absences/${id}/reject`, { comment }),
+  /** The absences of a team's employees, or of everyone's without `teamId`; at most 366 days. */
+  getCalendar: (from: string, to: string, teamId: string | null) =>
+    api.get<AbsenceCalendar>(withQuery('/api/absences/calendar', { from, to, teamId })),
 
   /** For HR. */
   getEmployeeLeave: (employeeId: string, year: number) =>

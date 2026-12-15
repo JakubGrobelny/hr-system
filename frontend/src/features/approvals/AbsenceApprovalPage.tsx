@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Field } from '../../components/Field'
 import { formatDateRange, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { TeamAbsencesCard } from '../absenceCalendar/TeamAbsencesCard'
 import {
   absenceStatusColors,
   absenceStatusLabels,
@@ -146,6 +147,8 @@ function AbsenceReview({ request }: { request: AbsenceRequest }) {
           </Field>
         )}
       </Card>
+
+      <TeamAbsencesCard employee={request.employee} startDate={request.startDate} endDate={request.endDate} />
 
       <ConfirmDialog
         opened={approving}

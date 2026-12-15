@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
 import { formatDate } from '../format'
+import { AbsentTodayCard } from '../features/absenceCalendar/AbsentTodayCard'
 import { pendingTotal, useApprovalSummary } from '../features/approvals/api'
 import { approvalsPath } from '../features/approvals/paths'
 import { useMyDeputies } from '../features/deputies/api'
@@ -62,42 +63,45 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      <Card withBorder radius="md">
-        <Title order={4} mb="sm">
-          Mój profil
-        </Title>
-        <QueryState query={profile}>
-          {(employee) => (
-            <Stack gap={4}>
-              <Text fw={500}>
-                {employee.firstName} {employee.lastName}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {employee.email}
-              </Text>
-              <Text size="sm">
-                {[employee.position?.name, employee.team?.name].filter(Boolean).join(' · ') ||
-                  'Stanowisko i zespół nie zostały jeszcze przypisane.'}
-              </Text>
-              {employee.manager && (
-                <Text size="sm">
-                  Przełożony:{' '}
-                  <Anchor component={Link} to={profilePath(employee.manager.id)}>
-                    {employee.manager.name}
-                  </Anchor>
+      <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <Card withBorder radius="md">
+          <Title order={4} mb="sm">
+            Mój profil
+          </Title>
+          <QueryState query={profile}>
+            {(employee) => (
+              <Stack gap={4}>
+                <Text fw={500}>
+                  {employee.firstName} {employee.lastName}
                 </Text>
-              )}
-              <Group gap="xs" mt="xs">
-                {user.roles.map((role) => (
-                  <Badge key={role} variant="light">
-                    {roleLabel(role)}
-                  </Badge>
-                ))}
-              </Group>
-            </Stack>
-          )}
-        </QueryState>
-      </Card>
+                <Text size="sm" c="dimmed">
+                  {employee.email}
+                </Text>
+                <Text size="sm">
+                  {[employee.position?.name, employee.team?.name].filter(Boolean).join(' · ') ||
+                    'Stanowisko i zespół nie zostały jeszcze przypisane.'}
+                </Text>
+                {employee.manager && (
+                  <Text size="sm">
+                    Przełożony:{' '}
+                    <Anchor component={Link} to={profilePath(employee.manager.id)}>
+                      {employee.manager.name}
+                    </Anchor>
+                  </Text>
+                )}
+                <Group gap="xs" mt="xs">
+                  {user.roles.map((role) => (
+                    <Badge key={role} variant="light">
+                      {roleLabel(role)}
+                    </Badge>
+                  ))}
+                </Group>
+              </Stack>
+            )}
+          </QueryState>
+        </Card>
+        <AbsentTodayCard />
+      </SimpleGrid>
 
       <div>
         <Title order={4} mb="sm">
