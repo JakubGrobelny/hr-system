@@ -1,11 +1,13 @@
 import { Alert, Anchor, Badge, Button, Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core'
-import { IconChecklist } from '@tabler/icons-react'
+import { IconChecklist, IconUserShare } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { roleLabel } from '../auth/roles'
+import { formatDate } from '../format'
 import { pendingTotal, useApprovalSummary } from '../features/approvals/api'
 import { approvalsPath } from '../features/approvals/paths'
+import { useMyDeputies } from '../features/deputies/api'
 import { employeesApi, employeeKeys } from '../features/employees/api'
 import { profilePath } from '../features/organization/paths'
 import { Milestones, allModules, visibleNavigation } from '../layout/navigation'
@@ -15,8 +17,11 @@ export function DashboardPage() {
   const { user } = useAuth()
   const profile = useQuery({ queryKey: employeeKeys.me, queryFn: employeesApi.getMe })
   const approvals = useApprovalSummary()
+  const deputies = useMyDeputies()
 
   if (!user) return null
+
+  const acting = (deputies.data?.asDeputy ?? []).filter((assignment) => assignment.status === 'Active')
 
   const modules = visibleNavigation({ roles: user.roles, isApprover: approvals.data?.isApprover ?? false })
     .flatMap((section) => section.items)
@@ -27,6 +32,19 @@ export function DashboardPage() {
   return (
     <Stack gap="lg">
       <Title order={2}>Witaj, {user.firstName}!</Title>
+
+      {acting.length > 0 && (
+        <Alert color="blue" icon={<IconUserShare size={20} />} title="Pełnisz zastępstwo">
+          {acting.map((assignment) => (
+            <Text key={assignment.id} size="sm">
+              Zastępujesz: {assignment.principal.name} (do {formatDate(assignment.endDate)})
+            </Text>
+          ))}
+          <Text size="sm" c="dimmed">
+            W tym czasie zatwierdzasz timesheety i wnioski o nieobecność podwładnych osoby zastępowanej.
+          </Text>
+        </Alert>
+      )}
 
       {pendingTotal(approvals.data) > 0 && (
         <Alert color="yellow" icon={<IconChecklist size={20} />} title="Czekają na Twoją decyzję">

@@ -1,7 +1,7 @@
 import { formatDateRange } from '../../format'
 import { absenceTypeLabels } from '../absences/absenceTypes'
 import { absencesPath } from '../absences/paths'
-import { absenceApprovalPath, timesheetApprovalPath } from '../approvals/paths'
+import { absenceApprovalPath, approvalsPath, timesheetApprovalPath } from '../approvals/paths'
 import { weekPath } from '../timeTracking/paths'
 import { formatWeekRange } from '../timeTracking/week'
 import type { AppNotification } from './api'
@@ -21,7 +21,7 @@ const fallback = (notification: AppNotification): NotificationView => ({
 
 /** The text and link of a notification; the server sends only its type and the record it is about. */
 export function describeNotification(notification: AppNotification): NotificationView {
-  const { type, actor, timesheet, absenceRequest } = notification
+  const { type, actor, timesheet, absenceRequest, deputyAssignment } = notification
 
   switch (type) {
     case 'TimesheetSubmitted':
@@ -62,6 +62,18 @@ export function describeNotification(notification: AppNotification): Notificatio
         title: type === 'AbsenceApproved' ? 'Wniosek o nieobecność zatwierdzony' : 'Wniosek o nieobecność odrzucony',
         message: `${absence} · ${actor.name}`,
         link: absencesPath(Number(startDate.slice(0, 4))),
+      }
+    }
+
+    case 'DeputyAssigned':
+    case 'DeputyRevoked': {
+      if (!deputyAssignment) return fallback(notification)
+      // Read by the deputy and by the principal, so it names both; the approvals page lists the assignments.
+      const { principal, deputy, startDate, endDate } = deputyAssignment
+      return {
+        title: type === 'DeputyAssigned' ? 'Wyznaczono zastępstwo' : 'Odwołano zastępstwo',
+        message: `Przełożony: ${principal.name} · zastępca: ${deputy.name} · ${formatDateRange(startDate, endDate)}`,
+        link: approvalsPath,
       }
     }
   }

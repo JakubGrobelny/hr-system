@@ -10,6 +10,8 @@ export type NotificationType =
   | 'AbsenceApproved'
   | 'AbsenceRejected'
   | 'AbsenceCancelled'
+  | 'DeputyAssigned'
+  | 'DeputyRevoked'
 
 /** Named so it does not clash with the browser's Notification. */
 export interface AppNotification {
@@ -28,6 +30,14 @@ export interface AppNotification {
     startDate: string
     endDate: string
     employee: EntityRef
+  } | null
+  /** For deputy notifications, which go to the deputy and, when HR acted, to the principal. */
+  deputyAssignment: {
+    id: string
+    principal: EntityRef
+    deputy: EntityRef
+    startDate: string
+    endDate: string
   } | null
 }
 

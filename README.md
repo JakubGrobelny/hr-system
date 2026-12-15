@@ -74,8 +74,10 @@ Created when `Seed:DemoUsers` is enabled (Development and the default Docker set
 | `employee@hr.local` | `Demo123!`  | Employee                |
 
 Jan Wiśniewski (`employee@hr.local`) reports to Piotr Nowak (`manager@hr.local`). Approving
-timesheets and absence requests follows this reporting line, set by HR, not the Manager role. The
-Manager role only allows creating projects.
+timesheets and absence requests follows this reporting line, set by HR, not the Manager role. A
+manager can name a deputy who approves for them during a set period (Do zatwierdzenia → Wyznacz
+zastępcę); HR can do it for any manager (Dane kadrowe → Zastępstwa). The Manager role only allows
+creating projects.
 
 Change these passwords (`.env`) and set `SEED_DEMO_USERS=false` for any non-local deployment.
 

@@ -101,7 +101,8 @@ the application services check them:
 | Time entry, timer | only the employee who registered it; other employees' entries are not visible (404) |
 | Timesheet: submit | only the employee; the timesheet is visible to the employee and their approvers, to anyone else it does not exist (404) |
 | Absence request: submit, withdraw | only the employee; the request is visible to the employee and their approvers, to anyone else it does not exist (404). An approver cannot withdraw it (403) |
-| Timesheet, absence request: approve or reject | the employee's **approver**: their direct manager from the organization structure while the manager is employed (not the Manager role); for an employee without one, HR. Nobody decides on their own requests (403). Deputies are not supported yet |
+| Timesheet, absence request: approve or reject | the employee's **approvers**: their direct manager from the organization structure while the manager is employed (not the Manager role), and on the days of an active deputy assignment also the manager's **deputy**; for an employee without a manager, HR. Nobody decides on their own requests (403) |
+| Deputy assignment: create, revoke | the manager for themselves, HR for anyone; the assignment is visible to its manager, its deputy and HR, to anyone else it does not exist (404). The deputy cannot revoke it (403) |
 | Leave corrections, any employee's leave and requests | HR (role) |
 | Notification | only its recipient (marking someone else's as read: 404) |
 | Settlement period: close | administrators (role) |
@@ -223,6 +224,26 @@ stateDiagram-v2
   (`leave_balance_lock_key`), so two concurrent requests cannot both take the last days. Approving
   does not check the balance again.
 
+#### Deputies
+
+- A **deputy assignment** names a deputy who stands in for a manager (the *principal*) from a start
+  date to an end date, both included. On those days the deputy decides on the timesheets and absence
+  requests of the principal's direct reports, exactly as the principal does; the principal keeps
+  their rights. The deputy gets no other rights of the principal (e.g. HR or project rights), and
+  only while the principal is employed.
+- The manager assigns their own deputy, HR assigns anyone's. An assignment cannot start in the past,
+  and the deputy has to be employed for the whole period. A principal has **one deputy at a time**;
+  a deputy may stand in for several principals.
+- Assignments are never changed or deleted, so they keep a record of who could decide when. The
+  principal or HR **revokes** an active assignment (it ends at once) or an upcoming one (it never
+  starts); a revoked assignment frees its days for another deputy.
+- `Approvers` (Application/Approvals) is the only place that decides who approves: the queries of
+  pending timesheets and absence requests, the decisions, the approval summary and the recipients of
+  new-request notifications all go through it, so deputies apply to all of them alike.
+- **Notifications**: the deputy is notified when assigned and when the assignment is revoked; the
+  principal too, when HR made the change. New requests of the principal's reports notify both the
+  principal and the active deputy.
+
 ### 2.3 Request processing
 
 ```mermaid
@@ -314,7 +335,7 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | Decision data match the status, a rejection has a comment, and nobody decides on their own timesheet | `CHECK` `ck_timesheets_decision`, `ck_timesheets_not_own_decision` |
 | Entries of a submitted or approved week cannot be added, changed or deleted, and a week cannot be submitted while a timer started in it (or earlier) runs | triggers `trg_time_entries_timesheet_lock` (`ck_time_entries_timesheet_locked`) and `trg_timesheets_workflow` (`ck_timesheets_no_running_timer`). A transaction-level advisory lock per employee and week, shared for entry changes and exclusive for submitting, serializes submitting against concurrent changes of the week's entries |
 | Every timesheet status change is recorded | trigger `trg_timesheets_history` inserts into `timesheet_history`; the application never writes to it |
-| A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types, the absence request for the absence ones). It compares `type::text`, because enum values added by a migration cannot be used in the same transaction |
+| A notification references the record it is about | `CHECK` `ck_notifications_subject` (the timesheet for the timesheet notification types, the absence request for the absence ones, the deputy assignment for the deputy ones). It compares `type::text`, because enum values added by a migration cannot be used in the same transaction |
 | A closed settlement period is a whole calendar month, and periods do not overlap (no month is closed twice) | `CHECK` `ck_closed_periods_calendar_month`; exclusion constraint `ex_closed_periods_no_overlap` (`EXCLUDE USING gist (daterange(start_date, end_date, '[]') WITH &&)`) |
 | Closing is final, and waits until no timer started in or before the period runs and no timesheet of its weeks or absence request with a day in it waits for a decision | trigger `trg_closed_periods_check` (`ck_closed_periods_final` for UPDATE, DELETE and TRUNCATE; `ck_closed_periods_no_running_timer`, `ck_closed_periods_no_pending_timesheet`, `ck_closed_periods_no_pending_absence`) |
 | Time entries of a closed period cannot be added, changed, deleted or moved in or out; a timesheet whose whole week lies in closed periods cannot change | triggers `trg_time_entries_closed_period` (`ck_time_entries_period_closed`) and `trg_timesheets_workflow` (`ck_timesheets_period_closed`). A transaction-level advisory lock per month, shared for entry and timesheet changes and exclusive for closing, serializes closing against concurrent changes. Months are always locked before timesheet weeks (the closed-period trigger runs first, as triggers fire in name order), so the two kinds of locks cannot deadlock |
@@ -323,6 +344,9 @@ bugs and direct SQL access. Each rule is covered by a test in `HrSystem.Api.Test
 | Absence requests follow the workflow (new ones are pending; pending → approved, rejected or cancelled; approved → cancelled) and keep their employee, type and period | trigger `trg_absence_requests_check` (`ck_absence_requests_status_transition`, `ck_absence_requests_fixed`) |
 | Absences with a day in a closed period cannot be added, changed or deleted | trigger `trg_absence_requests_check` (`ck_absence_requests_period_closed`); it takes the shared month locks of the settlement periods in ascending order. Lock order: the application's leave balance lock (per employee and year), then months, then timesheet weeks |
 | HR's leave corrections are append-only, non-zero, at most ±100 days and have a reason; prior seniority is 0–600 months | triggers `trg_leave_adjustments_append_only`, `trg_leave_adjustments_no_truncate` (`ck_leave_adjustments_append_only`); `CHECK` `ck_leave_adjustments_days`, `ck_leave_adjustments_reason`, `ck_employees_prior_seniority` |
+| A principal has one deputy at a time; revoked assignments free their days | exclusion constraint `ex_deputy_assignments_no_overlap`: `EXCLUDE USING gist (principal_id WITH =, daterange(start_date, end_date, '[]') WITH &&) WHERE (revoked_at IS NULL)` |
+| Nobody is their own deputy, an assignment does not end before it starts, and a revocation records who and when | `CHECK` `ck_deputy_assignments_not_self`, `ck_deputy_assignments_period`, `ck_deputy_assignments_revocation` |
+| Deputy assignments are never changed or deleted; the only change is revoking one, once | triggers `trg_deputy_assignments_check` (UPDATE, DELETE) and `trg_deputy_assignments_no_truncate` (`ck_deputy_assignments_fixed`) |
 
 ### 2.5 Tests
 

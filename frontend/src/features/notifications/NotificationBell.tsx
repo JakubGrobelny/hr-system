@@ -20,6 +20,8 @@ import {
   IconCircleCheck,
   IconCircleX,
   IconClockHour4,
+  IconUserShare,
+  IconUserX,
   type TablerIcon,
 } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,6 +31,7 @@ import { formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
 import { absenceKeys } from '../absences/api'
 import { approvalKeys } from '../approvals/api'
+import { deputyKeys } from '../deputies/api'
 import { timeTrackingKeys } from '../timeTracking/api'
 import { notificationKeys, notificationsApi, type AppNotification, type NotificationType } from './api'
 import { describeNotification } from './describeNotification'
@@ -41,6 +44,8 @@ const typeStyles: Record<NotificationType, { icon: TablerIcon; color: string }> 
   AbsenceApproved: { icon: IconCalendarCheck, color: 'green' },
   AbsenceRejected: { icon: IconCalendarX, color: 'red' },
   AbsenceCancelled: { icon: IconArrowBackUp, color: 'gray' },
+  DeputyAssigned: { icon: IconUserShare, color: 'blue' },
+  DeputyRevoked: { icon: IconUserX, color: 'gray' },
 }
 
 /** The bell in the header: unread count and the newest notifications, which lead to their records. */
@@ -67,6 +72,7 @@ export function NotificationBell() {
       void queryClient.invalidateQueries({ queryKey: timeTrackingKeys.all })
       void queryClient.invalidateQueries({ queryKey: absenceKeys.all })
       void queryClient.invalidateQueries({ queryKey: approvalKeys.all })
+      void queryClient.invalidateQueries({ queryKey: deputyKeys.all })
     }
     seenNewestId.current = newestId
   }, [newestId, queryClient])

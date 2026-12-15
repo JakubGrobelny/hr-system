@@ -5,13 +5,14 @@ import { formatDateRange, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
 import { absenceTypeLabels } from '../absences/absenceTypes'
 import { absenceKeys, absencesApi } from '../absences/api'
+import { DeputiesCard } from '../deputies/DeputiesCard'
 import { EmployeeLink } from '../organization/EmployeeTable'
 import { timeTrackingApi, timeTrackingKeys } from '../timeTracking/api'
 import { formatDuration, formatWeekRange } from '../timeTracking/week'
 import { useApprovalSummary } from './api'
 import { absenceApprovalPath, timesheetApprovalPath } from './paths'
 
-/** Requests waiting for the signed-in user's decision. */
+/** Requests waiting for the signed-in user's decision, and the user's deputies. */
 export function ApprovalsPage() {
   const summary = useApprovalSummary()
   const pending = useQuery({
@@ -30,13 +31,16 @@ export function ApprovalsPage() {
       <div>
         <Title order={2}>Do zatwierdzenia</Title>
         <Text c="dimmed" size="sm">
-          Decyzje należą do bezpośredniego przełożonego pracownika. Wnioski osób bez przełożonego rozpatruje dział HR.
-          Pozostały urlop uwzględnia już dni z wniosku.
+          Decyzje należą do bezpośredniego przełożonego pracownika, a w czasie zastępstwa także do jego zastępcy. Wnioski
+          osób bez przełożonego rozpatruje dział HR. Pozostały urlop uwzględnia już dni z wniosku.
         </Text>
       </div>
 
       {summary.data?.isApprover === false && (
-        <Alert color="gray">Nie zatwierdzasz wniosków innych osób – nikt nie podlega Ci w strukturze organizacyjnej.</Alert>
+        <Alert color="gray">
+          Nie zatwierdzasz teraz wniosków innych osób – nikt nie podlega Ci w strukturze organizacyjnej i nikogo dziś
+          nie zastępujesz.
+        </Alert>
       )}
 
       <Card withBorder radius="md" p={0}>
@@ -138,6 +142,8 @@ export function ApprovalsPage() {
           }
         </QueryState>
       </Card>
+
+      <DeputiesCard />
     </Stack>
   )
 }

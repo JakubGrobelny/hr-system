@@ -14,6 +14,7 @@ function notification(type: NotificationType, actor = manager): AppNotification 
     actor,
     timesheet: { id: 't1', weekStart: '2026-11-30', employee },
     absenceRequest: null,
+    deputyAssignment: null,
   }
 }
 
@@ -67,6 +68,20 @@ describe('describeNotification', () => {
       link: '/absences?year=2027',
     })
     expect(rejected.title).toContain('odrzucony')
+  })
+
+  it('names the manager and the deputy, and leads to the approvals page', () => {
+    const deputy = { id: 'd1', name: 'Anna Kowalska' }
+    const assignment = { id: 'x1', principal: manager, deputy, startDate: '2026-12-21', endDate: '2026-12-31' }
+    const assigned = describeNotification({ ...notification('DeputyAssigned'), timesheet: null, deputyAssignment: assignment })
+    const revoked = describeNotification({ ...notification('DeputyRevoked'), timesheet: null, deputyAssignment: assignment })
+
+    expect(assigned).toEqual({
+      title: 'Wyznaczono zastępstwo',
+      message: 'Przełożony: Piotr Nowak · zastępca: Anna Kowalska · 21–31.12.2026',
+      link: '/approvals',
+    })
+    expect(revoked.title).toBe('Odwołano zastępstwo')
   })
 
   it('falls back to a generic text when the record is missing', () => {
