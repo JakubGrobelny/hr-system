@@ -1,24 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import { formatDays, limitCheck, periodProblem, usesAnnualLeave } from './absenceTypes'
+import {
+  formatDays,
+  formatDaysOff,
+  formatHours,
+  formatLeave,
+  formatWorkingTime,
+  limitCheck,
+  periodProblem,
+  usesAnnualLeave,
+} from './absenceTypes'
 import type { LeaveBalance } from './api'
+
+const day = 480
 
 const balance: LeaveBalance = {
   year: 2027,
   asOf: '2027-01-01',
+  workingTimeNumerator: 1,
+  workingTimeDenominator: 1,
+  dailyMinutes: day,
   annualDays: 20,
   entitledDays: 20,
-  entitledDaysAtYearEnd: 20,
+  entitledMinutes: 20 * day,
+  entitledMinutesAtYearEnd: 20 * day,
   basis: 'Full',
   months: 12,
   higherEntitlementFrom: '2034-01-01',
-  adjustmentDays: 0,
-  usedDays: 6,
-  pendingDays: 2,
-  remainingDays: 12,
+  adjustmentMinutes: 0,
+  usedMinutes: 6 * day,
+  pendingMinutes: 2 * day,
+  remainingMinutes: 12 * day,
   onDemandDays: 3,
   onDemandLimit: 4,
   childCareDays: 1,
   childCareLimit: 2,
+}
+
+/** Half time: 10 days of 8 hours, used 4 hours a day off. */
+const halfTime: LeaveBalance = {
+  ...balance,
+  workingTimeNumerator: 1,
+  workingTimeDenominator: 2,
+  dailyMinutes: 240,
+  entitledDays: 10,
+  entitledMinutes: 10 * day,
+  entitledMinutesAtYearEnd: 10 * day,
+  usedMinutes: 0,
+  pendingMinutes: 0,
+  remainingMinutes: 10 * day,
 }
 
 describe('periodProblem', () => {
@@ -50,11 +79,20 @@ describe('periodProblem', () => {
 describe('limitCheck', () => {
   it('shows what will be left of the annual leave', () => {
     expect(limitCheck('AnnualLeave', 5, balance)).toEqual({
-      message: 'Urlop pozostały w 2027 r. po tym wniosku: 7 dni.',
+      message: 'Urlop pozostały w 2027 r. po tym wniosku: 56 h (7 dni).',
       exceeded: false,
     })
     expect(limitCheck('AnnualLeave', 13, balance)).toEqual({
-      message: 'Wniosek przekracza o 1 dzień urlop pozostały w 2027 r. (12 dni).',
+      message: 'Wniosek przekracza o 8 h (1 dzień) urlop pozostały w 2027 r.: 96 h (12 dni).',
+      exceeded: true,
+    })
+  })
+
+  it('takes the employee’s working day for each day off', () => {
+    // 80 hours at 4 hours a day: 20 days off.
+    expect(limitCheck('AnnualLeave', 20, halfTime)?.exceeded).toBe(false)
+    expect(limitCheck('AnnualLeave', 21, halfTime)).toEqual({
+      message: 'Wniosek przekracza o 4 h (1 dzień) urlop pozostały w 2027 r.: 80 h (20 dni).',
       exceeded: true,
     })
   })
@@ -85,5 +123,27 @@ describe('usesAnnualLeave', () => {
 describe('formatDays', () => {
   it('uses "dzień" only for one day', () => {
     expect([1, 2, 5, -1, 0].map(formatDays)).toEqual(['1 dzień', '2 dni', '5 dni', '-1 dzień', '0 dni'])
+  })
+})
+
+describe('formatHours', () => {
+  it('shows minutes only when the hours are not whole', () => {
+    expect([4800, 1600, -90, 0, 30].map(formatHours)).toEqual(['80 h', '26 h 40 min', '-1 h 30 min', '0 h', '0 h 30 min'])
+  })
+})
+
+describe('formatDaysOff and formatLeave', () => {
+  it('count the employee’s working days, with a fraction for an incomplete one', () => {
+    expect(formatDaysOff(4800, 240)).toBe('20 dni')
+    expect(formatDaysOff(3120, 480)).toBe('6,5 dnia')
+    expect(formatLeave(4800, 240)).toBe('80 h (20 dni)')
+    expect(formatLeave(-480, 480)).toBe('-8 h (-1 dzień)')
+  })
+})
+
+describe('formatWorkingTime', () => {
+  it('names full time and fractions of it', () => {
+    expect(formatWorkingTime(1, 1)).toBe('pełny etat')
+    expect(formatWorkingTime(3, 4)).toBe('3/4 etatu')
   })
 })

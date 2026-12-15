@@ -3,9 +3,16 @@ import { useForm } from '@mantine/form'
 import { useQuery } from '@tanstack/react-query'
 import { getErrorMessage } from '../../api/client'
 import { todayIsoDate } from '../../format'
+import { formatHours, formatWorkingTime, minutesPerFullDay } from '../absences/absenceTypes'
 import { fullName } from '../employees/api'
 import { organizationApi, organizationKeys } from '../organization/api'
-import { hrApi, maxPriorSeniorityMonths, type EmployeeRecord, type UpdateEmployeeRequest } from './api'
+import {
+  hrApi,
+  maxPriorSeniorityMonths,
+  workingTimeFractions,
+  type EmployeeRecord,
+  type UpdateEmployeeRequest,
+} from './api'
 import { useHrMutation } from './useHrMutation'
 
 interface EmployeeFormModalProps {
@@ -37,6 +44,23 @@ interface FormValues {
   managerId: string | null
   priorSeniorityMonths: number | string
   isFirstJob: boolean
+  /** "3/4" */
+  workingTime: string
+}
+
+const fractionValue = (numerator: number, denominator: number) => `${numerator}/${denominator}`
+
+/** "3/4 etatu (6 h dziennie)" */
+const fractionLabel = (numerator: number, denominator: number) =>
+  `${formatWorkingTime(numerator, denominator)} (${formatHours((minutesPerFullDay * numerator) / denominator)} dziennie)`
+
+/** The offered fractions, and the employee's own if it is not one of them. */
+function workingTimeOptions(employee?: EmployeeRecord) {
+  const fractions = [...workingTimeFractions]
+  if (employee && !fractions.some(([n, d]) => n === employee.workingTimeNumerator && d === employee.workingTimeDenominator)) {
+    fractions.push([employee.workingTimeNumerator, employee.workingTimeDenominator])
+  }
+  return fractions.map(([n, d]) => ({ value: fractionValue(n, d), label: fractionLabel(n, d) }))
 }
 
 function EmployeeForm({
@@ -65,6 +89,7 @@ function EmployeeForm({
       managerId: employee?.manager?.id ?? null,
       priorSeniorityMonths: employee?.priorSeniorityMonths ?? 0,
       isFirstJob: employee?.isFirstJob ?? false,
+      workingTime: employee ? fractionValue(employee.workingTimeNumerator, employee.workingTimeDenominator) : '1/1',
     },
     validate: {
       priorSeniorityMonths: (value) =>
@@ -82,6 +107,7 @@ function EmployeeForm({
 
   const save = useHrMutation({
     mutationFn: (values: FormValues) => {
+      const [workingTimeNumerator, workingTimeDenominator] = values.workingTime.split('/').map(Number)
       const request: UpdateEmployeeRequest = {
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
@@ -92,6 +118,8 @@ function EmployeeForm({
         managerId: values.managerId,
         priorSeniorityMonths: Number(values.priorSeniorityMonths),
         isFirstJob: values.isFirstJob,
+        workingTimeNumerator,
+        workingTimeDenominator,
       }
       return employee
         ? hrApi.updateEmployee(employee.id, request)
@@ -177,6 +205,17 @@ function EmployeeForm({
             {...form.getInputProps('isFirstJob', { type: 'checkbox' })}
           />
         </SimpleGrid>
+        <Select
+          label="Wymiar czasu pracy"
+          description={
+            'Norma czasu pracy i urlop są proporcjonalne do etatu (art. 154 § 2 KP). Zmiana w trakcie roku ' +
+            'przelicza urlop całego roku – za miesiące przed zmianą dodaj korektę urlopu.'
+          }
+          data={workingTimeOptions(employee)}
+          allowDeselect={false}
+          required
+          {...form.getInputProps('workingTime')}
+        />
 
         <Group justify="flex-end" mt="sm">
           <Button variant="default" onClick={onDone}>

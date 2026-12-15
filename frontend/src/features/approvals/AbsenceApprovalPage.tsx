@@ -12,7 +12,8 @@ import {
   absenceStatusColors,
   absenceStatusLabels,
   absenceTypeLabels,
-  formatDays,
+  formatHours,
+  formatLeave,
   usesAnnualLeave,
 } from '../absences/absenceTypes'
 import { absenceKeys, absencesApi, type AbsenceRequest } from '../absences/api'
@@ -48,7 +49,8 @@ function AbsenceReview({ request }: { request: AbsenceRequest }) {
     queryFn: absencesApi.getPending,
     enabled: request.canDecide,
   })
-  const remainingDays = pending.data?.find((p) => p.id === request.id)?.remainingDays ?? null
+  const pendingRequest = pending.data?.find((p) => p.id === request.id)
+  const remainingMinutes = pendingRequest?.remainingMinutes ?? null
 
   const invalidates = [absenceKeys.all, approvalKeys.all]
   const backToList = () => navigate(approvalsPath)
@@ -108,14 +110,18 @@ function AbsenceReview({ request }: { request: AbsenceRequest }) {
             <EmployeeLink employee={request.employee} />
           </Field>
           <Field label="Dni robocze">
-            <Text>{request.workingDays}</Text>
+            <Text>
+              {request.workingDays} ({formatHours(request.workingMinutes)})
+            </Text>
           </Field>
           <Field label="Złożono">
             <Text>{formatTimestamp(request.createdAt)}</Text>
           </Field>
-          {usesAnnualLeave(request.type) && remainingDays !== null && (
+          {usesAnnualLeave(request.type) && pendingRequest && remainingMinutes !== null && (
             <Field label="Urlop pozostały po tym wniosku">
-              <Text c={remainingDays < 0 ? 'red' : undefined}>{formatDays(remainingDays)}</Text>
+              <Text c={remainingMinutes < 0 ? 'red' : undefined}>
+                {formatLeave(remainingMinutes, pendingRequest.dailyMinutes)}
+              </Text>
             </Field>
           )}
           {request.decidedBy && (
@@ -150,7 +156,8 @@ function AbsenceReview({ request }: { request: AbsenceRequest }) {
         onConfirm={() => approve.mutate()}
         onClose={() => setApproving(false)}
       >
-        {absenceTypeLabels[request.type]}: {request.employee.name}, {period} (dni robocze: {request.workingDays}).
+        {absenceTypeLabels[request.type]}: {request.employee.name}, {period} (dni robocze: {request.workingDays},{' '}
+        {formatHours(request.workingMinutes)}).
         Pracownik może wycofać zatwierdzoną nieobecność najpóźniej dzień przed jej rozpoczęciem.
       </ConfirmDialog>
 

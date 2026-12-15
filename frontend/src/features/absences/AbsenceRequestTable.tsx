@@ -1,7 +1,7 @@
 import { Badge, Button, Table, Text } from '@mantine/core'
 import { IconArrowBackUp } from '@tabler/icons-react'
 import { formatDateRange, formatTimestamp } from '../../format'
-import { absenceStatusColors, absenceStatusLabels, absenceTypeLabels } from './absenceTypes'
+import { absenceStatusColors, absenceStatusLabels, absenceTypeLabels, formatHours } from './absenceTypes'
 import type { AbsenceRequest } from './api'
 
 interface AbsenceRequestTableProps {
@@ -48,7 +48,12 @@ export function AbsenceRequestTable({ requests, emptyText, onCancel }: AbsenceRe
                 )}
               </Table.Td>
               <Table.Td>{formatDateRange(request.startDate, request.endDate)}</Table.Td>
-              <Table.Td ta="right">{request.workingDays}</Table.Td>
+              <Table.Td ta="right">
+                {request.workingDays}
+                <Text size="xs" c="dimmed">
+                  {formatHours(request.workingMinutes)}
+                </Text>
+              </Table.Td>
               <Table.Td>
                 <Badge color={absenceStatusColors[request.status]} variant="light">
                   {absenceStatusLabels[request.status]}

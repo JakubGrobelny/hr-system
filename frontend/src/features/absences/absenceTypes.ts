@@ -57,6 +57,35 @@ export const usesAnnualLeave = (type: AbsenceType) => type === 'AnnualLeave' || 
 /** "1 dzień", "2 dni", "-3 dni". */
 export const formatDays = (days: number) => `${days} ${Math.abs(days) === 1 ? 'dzień' : 'dni'}`
 
+/** The minutes of a full-time working day, and of a day of leave (art. 154² §2). */
+export const minutesPerFullDay = 480
+
+/** "80 h", "26 h 40 min", "-1 h 30 min". */
+export function formatHours(minutes: number): string {
+  const sign = minutes < 0 ? '-' : ''
+  const absolute = Math.abs(minutes)
+  const hours = Math.floor(absolute / 60)
+  const rest = absolute % 60
+  return rest === 0 ? `${sign}${hours} h` : `${sign}${hours} h ${rest} min`
+}
+
+/**
+ * Leave as the days off it gives an employee whose working day is `dailyMinutes`: "20 dni",
+ * "6,5 dnia".
+ */
+export function formatDaysOff(minutes: number, dailyMinutes: number): string {
+  if (minutes % dailyMinutes === 0) return formatDays(minutes / dailyMinutes)
+  return `${(minutes / dailyMinutes).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} dnia`
+}
+
+/** Leave in hours and in the employee's days off: "80 h (20 dni)". */
+export const formatLeave = (minutes: number, dailyMinutes: number) =>
+  `${formatHours(minutes)} (${formatDaysOff(minutes, dailyMinutes)})`
+
+/** "pełny etat", "1/2 etatu". */
+export const formatWorkingTime = (numerator: number, denominator: number) =>
+  numerator === denominator ? 'pełny etat' : `${numerator}/${denominator} etatu`
+
 /**
  * Why the server would refuse a request for the period, or null. Checks what the form knows
  * without asking the server; the dates are yyyy-mm-dd.
@@ -90,8 +119,9 @@ export interface LimitCheck {
 
 /**
  * How a request of `workingDays` days of `type` fits the limits of its year, or null for types
- * without a limit. The balance is as of today; the server decides, also for leave that is still
- * to accrue by the request's start.
+ * without a limit. Annual leave is counted in hours: each day takes the employee's working day.
+ * The balance is as of today; the server decides, also for leave that is still to accrue by the
+ * request's start.
  */
 export function limitCheck(type: AbsenceType, workingDays: number, balance: LeaveBalance): LimitCheck | null {
   const { year } = balance
@@ -109,11 +139,14 @@ export function limitCheck(type: AbsenceType, workingDays: number, balance: Leav
       exceeded: true,
     }
   }
-  const after = balance.remainingDays - workingDays
+  const { remainingMinutes, dailyMinutes } = balance
+  const after = remainingMinutes - workingDays * dailyMinutes
   return after < 0
     ? {
-        message: `Wniosek przekracza o ${formatDays(-after)} urlop pozostały w ${year} r. (${formatDays(balance.remainingDays)}).`,
+        message:
+          `Wniosek przekracza o ${formatLeave(-after, dailyMinutes)} urlop pozostały w ${year} r.: ` +
+          `${formatLeave(remainingMinutes, dailyMinutes)}.`,
         exceeded: true,
       }
-    : { message: `Urlop pozostały w ${year} r. po tym wniosku: ${formatDays(after)}.`, exceeded: false }
+    : { message: `Urlop pozostały w ${year} r. po tym wniosku: ${formatLeave(after, dailyMinutes)}.`, exceeded: false }
 }

@@ -28,8 +28,13 @@ export interface AbsenceRequest {
   /** yyyy-mm-dd; the period lies within one calendar year. */
   startDate: string
   endDate: string
-  /** The working days of the period: the days of leave it takes. */
+  /** The working days of the period. */
   workingDays: number
+  /**
+   * The employee's working time on those days, as when it was requested: the leave it takes, as
+   * leave is counted in hours.
+   */
+  workingMinutes: number
   /** The employee's note for the approver. */
   comment: string | null
   status: AbsenceRequestStatus
@@ -53,34 +58,49 @@ export interface PendingAbsenceRequest {
   startDate: string
   endDate: string
   workingDays: number
+  workingMinutes: number
   comment: string | null
   createdAt: string
+  /** The employee's working day now: 8 hours times their working time fraction. */
+  dailyMinutes: number
   /** For types using the annual leave: what is left of it in the request's year, this request deducted. */
-  remainingDays: number | null
+  remainingMinutes: number | null
 }
 
-/** An employee's annual leave in a year, as of `asOf` (today, kept within the year). */
+/**
+ * An employee's annual leave in a year, as of `asOf` (today, kept within the year). Leave is
+ * counted in minutes: a day of the entitlement is 8 hours (art. 154² §2 of the Labour Code), and a
+ * day off takes the employee's working day (`dailyMinutes`), so part-time employees get as many
+ * days off as full-time ones.
+ */
 export interface LeaveBalance {
   year: number
   asOf: string
-  /** 20 or 26 days, depending on seniority. */
+  /** The employee's working time fraction, e.g. 3/4. */
+  workingTimeNumerator: number
+  workingTimeDenominator: number
+  /** The employee's working day: 8 hours times the fraction. */
+  dailyMinutes: number
+  /** 20 or 26 days of full-time work, depending on seniority. */
   annualDays: number
-  /** What the employee is entitled to by `asOf`: prorated or accrued. */
+  /** Days of 8 hours the employee is entitled to by `asOf`: prorated or accrued, and proportional to the working time. */
   entitledDays: number
-  /** The same at the end of the year; more than `entitledDays` while leave accrues. */
-  entitledDaysAtYearEnd: number
+  entitledMinutes: number
+  /** The same at the end of the year; more than `entitledMinutes` while leave accrues. */
+  entitledMinutesAtYearEnd: number
   basis: LeaveEntitlementBasis
   /** The months `entitledDays` was computed from. */
   months: number
   /** The day seniority reaches 10 years, from which the annual leave is 26 days. */
   higherEntitlementFrom: string
   /** HR's corrections, e.g. leave carried over from the previous year. */
-  adjustmentDays: number
+  adjustmentMinutes: number
   /** Approved annual leave and leave on demand. */
-  usedDays: number
+  usedMinutes: number
   /** Such requests waiting for a decision; they are deducted already. */
-  pendingDays: number
-  remainingDays: number
+  pendingMinutes: number
+  remainingMinutes: number
+  /** Leave on demand and child care leave are limited in days. */
   onDemandDays: number
   onDemandLimit: number
   childCareDays: number
@@ -90,8 +110,8 @@ export interface LeaveBalance {
 export interface LeaveAdjustment {
   id: string
   year: number
-  /** Added (positive) or taken away (negative). */
-  days: number
+  /** Minutes added (positive) or taken away (negative). */
+  minutes: number
   reason: string
   createdBy: EntityRef
   createdAt: string
@@ -114,7 +134,8 @@ export interface CreateAbsenceRequest {
 }
 
 export interface CreateLeaveAdjustmentRequest {
-  days: number
+  /** Added (positive) or taken away (negative); a day of leave is 480. */
+  minutes: number
   reason: string
 }
 

@@ -7,7 +7,14 @@ import { formatDate } from '../../format'
 import { approvalKeys } from '../approvals/api'
 import { firstYear, lastYear, useCalendarDays } from '../calendar/api'
 import { businessToday, isIsoDate } from '../timeTracking/week'
-import { absenceTypeHints, absenceTypeLabels, absenceTypes, limitCheck, periodProblem } from './absenceTypes'
+import {
+  absenceTypeHints,
+  absenceTypeLabels,
+  absenceTypes,
+  formatHours,
+  limitCheck,
+  periodProblem,
+} from './absenceTypes'
 import { absenceKeys, absencesApi, type AbsenceRequest, type AbsenceType } from './api'
 
 const commentMaxLength = 1000
@@ -157,6 +164,7 @@ function AbsenceRequestForm({
             <Stack gap={4}>
               <Text size="sm">
                 Dni robocze: <b>{workingDays}</b>
+                {balance.data && `, czyli ${formatHours(workingDays * balance.data.dailyMinutes)} pracy`}
               </Text>
               {holidays.length > 0 && (
                 <Text size="sm" c="dimmed">

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { formatDateRange, formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
-import { absenceTypeLabels } from '../absences/absenceTypes'
+import { absenceTypeLabels, formatHours, formatLeave } from '../absences/absenceTypes'
 import { absenceKeys, absencesApi } from '../absences/api'
 import { DeputiesCard } from '../deputies/DeputiesCard'
 import { EmployeeLink } from '../organization/EmployeeTable'
@@ -123,9 +123,16 @@ export function ApprovalsPage() {
                         </Table.Td>
                         <Table.Td>{absenceTypeLabels[request.type]}</Table.Td>
                         <Table.Td>{formatDateRange(request.startDate, request.endDate)}</Table.Td>
-                        <Table.Td ta="right">{request.workingDays}</Table.Td>
-                        <Table.Td ta="right" c={(request.remainingDays ?? 0) < 0 ? 'red' : undefined}>
-                          {request.remainingDays ?? '—'}
+                        <Table.Td ta="right">
+                          {request.workingDays}
+                          <Text size="xs" c="dimmed">
+                            {formatHours(request.workingMinutes)}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td ta="right" c={(request.remainingMinutes ?? 0) < 0 ? 'red' : undefined}>
+                          {request.remainingMinutes === null
+                            ? '—'
+                            : formatLeave(request.remainingMinutes, request.dailyMinutes)}
                         </Table.Td>
                         <Table.Td>{formatTimestamp(request.createdAt)}</Table.Td>
                         <Table.Td ta="right">

@@ -94,6 +94,23 @@ export interface TimerRequest {
   description: string
 }
 
+/** The signed-in employee's working time in a calendar month (a settlement period). */
+export interface MonthlyWorkTime {
+  year: number
+  month: number
+  /** Days from Monday to Friday that are not public holidays. */
+  workingDays: number
+  /** The employee's working time fraction, e.g. 3/4. */
+  workingTimeNumerator: number
+  workingTimeDenominator: number
+  /** The employee's norm: the full-time norm (art. 130 of the Labour Code) times the fraction. */
+  normMinutes: number
+  /** The working time of approved absences in the month, which lowers the time to work (art. 130 §3). */
+  absenceMinutes: number
+  /** Finished entries of the month; a running timer does not count yet. */
+  workedSeconds: number
+}
+
 /**
  * Timesheets are under the same root as entries: a change of an entry changes its week's total,
  * and a timesheet decision changes whether its entries are editable.
@@ -106,6 +123,7 @@ export const timeTrackingKeys = {
   timesheetWeek: (monday: string) => ['timeTracking', 'timesheets', 'week', monday] as const,
   pendingTimesheets: ['timeTracking', 'timesheets', 'pending'] as const,
   timesheet: (id: string) => ['timeTracking', 'timesheets', 'detail', id] as const,
+  month: (year: number, month: number) => ['timeTracking', 'months', year, month] as const,
 }
 
 export const timeTrackingApi = {
@@ -122,6 +140,7 @@ export const timeTrackingApi = {
   updateTimer: (request: TimerRequest) => api.put<TimeEntry>('/api/time-tracking/timer', request),
   /** Returns the resulting entries: one per day the timer ran on. */
   stopTimer: () => api.post<TimeEntry[]>('/api/time-tracking/timer/stop'),
+  getMonth: (year: number, month: number) => api.get<MonthlyWorkTime>(`/api/time-tracking/months/${year}/${month}`),
 
   /** The signed-in employee's week starting on `monday`. */
   getTimesheetWeek: (monday: string) => api.get<Timesheet>(`/api/timesheets/week/${monday}`),

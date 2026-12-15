@@ -72,6 +72,7 @@ export function EmployeesPanel() {
                       <Table.Th>Przełożony</Table.Th>
                       <Table.Th>Zatrudniony od</Table.Th>
                       <Table.Th>Zatrudniony do</Table.Th>
+                      <Table.Th>Etat</Table.Th>
                       <Table.Th />
                     </Table.Tr>
                   </Table.Thead>
@@ -102,6 +103,11 @@ export function EmployeesPanel() {
                         </Table.Td>
                         <Table.Td>{formatDate(employee.hireDate)}</Table.Td>
                         <Table.Td>{formatDate(employee.employmentEndDate)}</Table.Td>
+                        <Table.Td>
+                          {employee.workingTimeNumerator === employee.workingTimeDenominator
+                            ? 'pełny'
+                            : `${employee.workingTimeNumerator}/${employee.workingTimeDenominator}`}
+                        </Table.Td>
                         <Table.Td>
                           <Tooltip label="Edytuj">
                             <ActionIcon

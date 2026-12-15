@@ -1,4 +1,17 @@
-import { Alert, Button, Card, Group, NumberInput, Select, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import {
+  Alert,
+  Button,
+  Card,
+  Group,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { IconPlus } from '@tabler/icons-react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -8,6 +21,7 @@ import { useNotifyingMutation } from '../../api/useNotifyingMutation'
 import { YearSwitcher } from '../../components/YearSwitcher'
 import { formatTimestamp } from '../../format'
 import { QueryState } from '../../pages/QueryState'
+import { formatHours, formatLeave, minutesPerFullDay } from '../absences/absenceTypes'
 import { AbsenceRequestTable } from '../absences/AbsenceRequestTable'
 import { absenceKeys, absencesApi, type EmployeeLeave } from '../absences/api'
 import { LeaveBalanceCard } from '../absences/LeaveBalanceCard'
@@ -15,8 +29,8 @@ import { fullName } from '../employees/api'
 import { businessToday } from '../timeTracking/week'
 import { hrApi, hrKeys } from './api'
 
-/** Server limits of a correction. */
-const maxAdjustmentDays = 100
+/** Server limits of a correction: 100 days of 8 hours either way. */
+const maxAdjustmentMinutes = 100 * minutesPerFullDay
 const reasonMaxLength = 500
 
 /** An employee's leave in a year as HR manages it: the balance, corrections and all requests. */
@@ -90,9 +104,19 @@ function EmployeeLeaveView({ employeeId, year }: { employeeId: string; year: num
   )
 }
 
+type Direction = 'add' | 'subtract'
+
 interface AdjustmentFormValues {
-  days: number | string
+  direction: Direction
+  hours: number | string
+  minutes: number | string
   reason: string
+}
+
+/** The signed minutes of a correction the form describes. */
+function adjustmentMinutes({ direction, hours, minutes }: Pick<AdjustmentFormValues, 'direction' | 'hours' | 'minutes'>) {
+  const total = Number(hours || 0) * 60 + Number(minutes || 0)
+  return direction === 'subtract' ? -total : total
 }
 
 /** HR's corrections of the year's leave; they cannot be changed or deleted, only offset by another. */
@@ -100,19 +124,25 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
   const { employee, balance, adjustments } = leave
   const form = useForm<AdjustmentFormValues>({
     mode: 'controlled',
-    initialValues: { days: '', reason: '' },
+    initialValues: { direction: 'add', hours: '', minutes: '', reason: '' },
     validate: {
-      days: (value) =>
-        Number.isInteger(value) && value !== 0 && Math.abs(Number(value)) <= maxAdjustmentDays
+      hours: (_, values) => {
+        const total = Math.abs(adjustmentMinutes(values))
+        return Number.isInteger(total) && total > 0 && total <= maxAdjustmentMinutes
           ? null
-          : `Podaj liczbę dni od -${maxAdjustmentDays} do ${maxAdjustmentDays}, inną niż 0`,
+          : `Podaj od 1 minuty do ${maxAdjustmentMinutes / 60} godzin`
+      },
       reason: (value) => (value.trim() ? null : 'Podaj powód korekty'),
     },
   })
+  const preview = adjustmentMinutes(form.values)
 
   const add = useNotifyingMutation({
     mutationFn: (values: AdjustmentFormValues) =>
-      absencesApi.addAdjustment(employee.id, balance.year, { days: Number(values.days), reason: values.reason.trim() }),
+      absencesApi.addAdjustment(employee.id, balance.year, {
+        minutes: adjustmentMinutes(values),
+        reason: values.reason.trim(),
+      }),
     invalidates: [absenceKeys.all],
     successMessage: 'Dodano korektę urlopu.',
     onSuccess: () => form.reset(),
@@ -122,8 +152,10 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
     <Card withBorder radius="md">
       <Title order={4}>Korekty urlopu {balance.year}</Title>
       <Text size="sm" c="dimmed" mb="md">
-        Np. urlop zaległy z poprzedniego roku (liczba dodatnia) albo urlop wykorzystany u poprzedniego pracodawcy w tym
-        roku (ujemna). Korekt nie można zmieniać ani usuwać: pomyłkę odwraca się korektą o przeciwnym znaku.
+        Np. urlop zaległy z poprzedniego roku (dodany) albo urlop wykorzystany u poprzedniego pracodawcy w tym roku
+        (odjęty). Urlop liczy się w godzinach: dzień urlopu to 8 h, a dzień wolny pracownika zużywa{' '}
+        {formatHours(balance.dailyMinutes)}. Korekt nie można zmieniać ani usuwać: pomyłkę odwraca się korektą w drugą
+        stronę.
       </Text>
 
       {adjustments.length > 0 && (
@@ -131,7 +163,7 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
           <Table verticalSpacing="xs">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th ta="right">Dni</Table.Th>
+                <Table.Th ta="right">Korekta</Table.Th>
                 <Table.Th>Powód</Table.Th>
                 <Table.Th>Dodał(a)</Table.Th>
               </Table.Tr>
@@ -139,8 +171,9 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
             <Table.Tbody>
               {adjustments.map((adjustment) => (
                 <Table.Tr key={adjustment.id}>
-                  <Table.Td ta="right" c={adjustment.days < 0 ? 'red' : 'green'} fw={600}>
-                    {adjustment.days > 0 ? `+${adjustment.days}` : adjustment.days}
+                  <Table.Td ta="right" c={adjustment.minutes < 0 ? 'red' : 'green'} fw={600}>
+                    {adjustment.minutes > 0 ? '+' : ''}
+                    {formatHours(adjustment.minutes)}
                   </Table.Td>
                   <Table.Td style={{ whiteSpace: 'pre-wrap' }}>{adjustment.reason}</Table.Td>
                   <Table.Td>
@@ -160,14 +193,32 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
         <Stack gap="sm">
           {add.isError && <Alert color="red">{getErrorMessage(add.error)}</Alert>}
           <Group align="flex-start">
+            <SegmentedControl
+              aria-label="Kierunek korekty"
+              data={[
+                { value: 'add', label: 'Dodaj' },
+                { value: 'subtract', label: 'Odejmij' },
+              ]}
+              mt={25}
+              {...form.getInputProps('direction')}
+            />
             <NumberInput
-              label="Dni"
-              required
-              min={-maxAdjustmentDays}
-              max={maxAdjustmentDays}
+              label="Godziny"
+              min={0}
+              max={maxAdjustmentMinutes / 60}
               allowDecimal={false}
-              w={120}
-              {...form.getInputProps('days')}
+              allowNegative={false}
+              w={100}
+              {...form.getInputProps('hours')}
+            />
+            <NumberInput
+              label="Minuty"
+              min={0}
+              max={59}
+              allowDecimal={false}
+              allowNegative={false}
+              w={90}
+              {...form.getInputProps('minutes')}
             />
             <TextInput
               label="Powód"
@@ -180,6 +231,12 @@ function AdjustmentsCard({ leave }: { leave: EmployeeLeave }) {
               Dodaj korektę
             </Button>
           </Group>
+          {Number.isFinite(preview) && preview !== 0 && (
+            <Text size="sm" c="dimmed">
+              Korekta: {preview > 0 ? '+' : ''}
+              {formatLeave(preview, balance.dailyMinutes)}
+            </Text>
+          )}
         </Stack>
       </form>
     </Card>
