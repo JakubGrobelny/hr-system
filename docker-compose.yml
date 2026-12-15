@@ -30,6 +30,7 @@ services:
       Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin123!}
       Seed__DemoUsers: ${SEED_DEMO_USERS:-true}
       Seed__DemoUsersPassword: ${DEMO_USERS_PASSWORD:-Demo123!}
+      Seed__DemoData: ${SEED_DEMO_DATA:-true}
     depends_on:
       db:
         condition: service_healthy

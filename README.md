@@ -84,6 +84,35 @@ employees get proportional annual leave and working time norms; leave is counted
 
 Change these passwords (`.env`) and set `SEED_DEMO_USERS=false` for any non-local deployment.
 
+### Demo data
+
+With `Seed:DemoData` (Development and the default Docker setup; `SEED_DEMO_DATA` in `.env`), the
+backend fills a database that has no teams, clients or projects yet with a sample company. It does
+this once, on startup. An existing Docker database keeps its data: to start over, remove it with
+`docker compose down -v`. All dates are relative to the day the data is added, so it always shows
+the last ten weeks of work, absences around today, and requests waiting for a decision.
+
+The company has ten people: the three demo accounts above and seven more, all with the password
+`Demo123!`.
+
+| Person              | E-mail                         | Team           | Reports to | Notes                                                      |
+|---------------------|--------------------------------|----------------|------------|------------------------------------------------------------|
+| Katarzyna Zielińska | `katarzyna.zielinska@hr.local` | Zarząd         | –          | director, Manager role; HR decides on her requests         |
+| Anna Kowalska       | `hr@hr.local`                  | Kadry          | Katarzyna  | HR                                                         |
+| Piotr Nowak         | `manager@hr.local`             | Zespół Backend | Katarzyna  | team lead; Ewa's deputy during her leave                   |
+| Ewa Lewandowska     | `ewa.lewandowska@hr.local`     | Zespół Mobile  | Katarzyna  | team lead, Manager role; on leave now                      |
+| Jan Wiśniewski      | `employee@hr.local`            | Zespół Backend | Piotr      | leave request waiting                                      |
+| Magdalena Wójcik    | `magdalena.wojcik@hr.local`    | Zespół Backend | Piotr      | 3/4 time; on leave this week                               |
+| Tomasz Kamiński     | `tomasz.kaminski@hr.local`     | Zespół Backend | Piotr      | Piotr's deputy during his leave                            |
+| Krzysztof Woźniak   | `krzysztof.wozniak@hr.local`   | Zespół Backend | Piotr      | first job, hired 4 months ago; last week's timesheet rejected; on-demand leave today, waiting |
+| Michał Dąbrowski    | `michal.dabrowski@hr.local`    | Zespół Mobile  | Ewa        | child care request waiting                                 |
+| Agnieszka Szymańska | `agnieszka.szymanska@hr.local` | Zespół Mobile  | Ewa        | 1/2 time; unpaid leave request rejected                    |
+
+Everyone has time entries for each working day of the last ten weeks, in three active projects. A
+fourth project was closed after five weeks and a fifth is archived. The timesheets of those weeks
+are approved, except last week's of Jan, Magdalena, Michał and Agnieszka, which wait for a
+decision. The administrator has closed the months before the previous one.
+
 ## Development
 
 ### Database migrations

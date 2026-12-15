@@ -69,6 +69,7 @@ public static class DependencyInjection
         services.AddScoped<IUserDirectory, UserDirectory>();
 
         services.AddOptions<SeedOptions>().BindConfiguration(SeedOptions.SectionName);
+        services.AddScoped<DemoDataSeeder>();
         services.AddScoped<DatabaseInitializer>();
 
         return services;

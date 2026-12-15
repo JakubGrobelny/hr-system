@@ -14,4 +14,10 @@ public sealed class SeedOptions
     public bool DemoUsers { get; set; }
 
     public string? DemoUsersPassword { get; set; }
+
+    /// <summary>
+    /// Fills an empty database with a sample organization and about ten weeks of its work (see
+    /// <see cref="DemoDataSeeder"/>); needs <see cref="DemoUsers"/>. Intended for demonstrations only.
+    /// </summary>
+    public bool DemoData { get; set; }
 }

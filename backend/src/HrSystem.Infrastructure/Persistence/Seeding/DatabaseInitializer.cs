@@ -9,9 +9,18 @@ using Microsoft.Extensions.Options;
 
 namespace HrSystem.Infrastructure.Persistence.Seeding;
 
+/// <summary>A user account with its employee profile, created when it does not exist yet.</summary>
+internal sealed record SeedUser(
+    string Email,
+    string FirstName,
+    string LastName,
+    string[] Roles,
+    DateOnly HireDate,
+    string? ManagerEmail = null);
+
 /// <summary>
 /// Applies pending migrations and seeds the data the application cannot work without:
-/// roles, the initial administrator and (optionally) demo accounts.
+/// roles, the initial administrator and (optionally) demo accounts and demo data.
 /// </summary>
 public sealed class DatabaseInitializer(
     AppDbContext db,
@@ -19,16 +28,9 @@ public sealed class DatabaseInitializer(
     RoleManager<IdentityRole<Guid>> roleManager,
     IOptions<SeedOptions> options,
     TimeProvider timeProvider,
+    DemoDataSeeder demoData,
     ILogger<DatabaseInitializer> logger)
 {
-    private sealed record SeedUser(
-        string Email,
-        string FirstName,
-        string LastName,
-        string[] Roles,
-        DateOnly HireDate,
-        string? ManagerEmail = null);
-
     // Ordered so that a manager is created before the people reporting to them.
     private static readonly SeedUser[] DemoUsers =
     [
@@ -47,6 +49,11 @@ public sealed class DatabaseInitializer(
         if (options.Value.DemoUsers)
         {
             await SeedDemoUsersAsync();
+        }
+
+        if (options.Value.DemoData)
+        {
+            await SeedDemoDataAsync(cancellationToken);
         }
     }
 
@@ -88,6 +95,35 @@ public sealed class DatabaseInitializer(
         {
             await EnsureUserAsync(demoUser, password);
         }
+    }
+
+    /// <summary>
+    /// Adds the demo organization's accounts and its data, once: only to a database without teams,
+    /// clients or projects, so that it never mixes with real data or runs twice.
+    /// </summary>
+    private async Task SeedDemoDataAsync(CancellationToken cancellationToken)
+    {
+        var password = options.Value.DemoUsersPassword;
+        if (!options.Value.DemoUsers || string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning("Seed:DemoData needs Seed:DemoUsers and Seed:DemoUsersPassword - demo data will not be created.");
+            return;
+        }
+
+        if (await db.Teams.AnyAsync(cancellationToken)
+            || await db.Clients.AnyAsync(cancellationToken)
+            || await db.Projects.AnyAsync(cancellationToken))
+        {
+            logger.LogInformation("The database already has teams, clients or projects - demo data is not added.");
+            return;
+        }
+
+        foreach (var account in DemoDataSeeder.Accounts(timeProvider.GetBusinessToday()))
+        {
+            await EnsureUserAsync(account, password);
+        }
+
+        await demoData.SeedAsync(options.Value.AdminEmail, cancellationToken);
     }
 
     private async Task EnsureUserAsync(SeedUser seed, string password)
