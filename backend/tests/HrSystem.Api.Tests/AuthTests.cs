@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using HrSystem.Api.Tests.Infrastructure;
+using HrSystem.Application.Common;
+using HrSystem.Application.Common.Security;
+using Microsoft.EntityFrameworkCore;
 
 namespace HrSystem.Api.Tests;
 
@@ -63,6 +66,41 @@ public sealed class AuthTests(HrSystemApiFactory factory) : IClassFixture<HrSyst
     }
 
     [Fact]
+    public async Task Login_AfterTheEmploymentEnded_Returns401_ButWorksOnTheLastDay()
+    {
+        var former = await factory.CreateUserAsync(Roles.Employee);
+        var leaving = await factory.CreateUserAsync(Roles.Employee);
+        var today = factory.Clock.GetBusinessToday();
+        await SetEmploymentEndDateAsync(former, today.AddDays(-1));
+        await SetEmploymentEndDateAsync(leaving, today);
+
+        var rejected = await factory.CreateClient().LoginAsync(former);
+        var wrongPassword = await factory.CreateClient().LoginAsync(former, "WrongPassword1!");
+        var lastDay = await factory.CreateClient().LoginAsync(leaving);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, rejected.StatusCode);
+        Assert.Equal("Account inactive", (await rejected.Content.ReadFromJsonAsync<Problem>())?.Title);
+        Assert.DoesNotContain(rejected.Headers, header => header.Key == "Set-Cookie");
+        // Without the password, nothing tells that the account exists.
+        Assert.Equal("Invalid credentials", (await wrongPassword.Content.ReadFromJsonAsync<Problem>())?.Title);
+        Assert.Equal(HttpStatusCode.OK, lastDay.StatusCode);
+    }
+
+    [Fact]
+    public async Task Session_EndsSoonAfterTheEmploymentEnds()
+    {
+        var email = await factory.CreateUserAsync(Roles.Employee);
+        var client = factory.CreateClient();
+        await client.LoginAsAsync(email);
+
+        await SetEmploymentEndDateAsync(email, factory.Clock.GetBusinessToday().AddDays(-1));
+        // The session cookie is checked against the database once a minute.
+        factory.Clock.Advance(TimeSpan.FromMinutes(2));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_EndsSession()
     {
         var client = factory.CreateClient();
@@ -74,4 +112,9 @@ public sealed class AuthTests(HrSystemApiFactory factory) : IClassFixture<HrSyst
         var me = await client.GetAsync("/api/auth/me");
         Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
     }
+
+    private Task SetEmploymentEndDateAsync(string email, DateOnly endDate) =>
+        factory.ExecuteDbContextAsync(db => db.Employees
+            .Where(e => e.Email == email)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.EmploymentEndDate, endDate)));
 }

@@ -57,8 +57,13 @@ public static class DependencyInjection
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>()
-            .AddSignInManager()
+            .AddSignInManager<AppSignInManager>()
             .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
+        services.AddScoped(sp => (AppSignInManager)sp.GetRequiredService<SignInManager<ApplicationUser>>());
+
+        // How often a session cookie is checked against the database: a changed security stamp (e.g.
+        // a password reset) or an ended employment signs the user out within this time.
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 
         services.AddScoped<IUserAdministrationService, UserAdministrationService>();
         services.AddScoped<IUserDirectory, UserDirectory>();

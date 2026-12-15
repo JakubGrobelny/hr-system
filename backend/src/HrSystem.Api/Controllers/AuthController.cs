@@ -12,7 +12,7 @@ namespace HrSystem.Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 public sealed class AuthController(
-    SignInManager<ApplicationUser> signInManager,
+    AppSignInManager signInManager,
     UserManager<ApplicationUser> userManager,
     EmployeeService employees) : ControllerBase
 {
@@ -30,8 +30,7 @@ public sealed class AuthController(
             return InvalidCredentials();
         }
 
-        var result = await signInManager.PasswordSignInAsync(
-            user, request.Password, request.RememberMe, lockoutOnFailure: true);
+        var result = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
 
         if (result.IsLockedOut)
         {
@@ -46,6 +45,16 @@ public sealed class AuthController(
             return InvalidCredentials();
         }
 
+        // Checked only after the password, so it tells nothing about accounts to someone without it.
+        if (!await signInManager.IsEmployedAsync(user, cancellationToken))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Account inactive",
+                detail: "Your employment has ended, so this account can no longer sign in.");
+        }
+
+        await signInManager.SignInAsync(user, request.RememberMe);
         var principal = await signInManager.CreateUserPrincipalAsync(user);
         return await ToResponseAsync(principal, cancellationToken);
     }
