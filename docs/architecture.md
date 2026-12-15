@@ -338,9 +338,15 @@ constraint names.
 
 ### 2.4 Data access
 
+The database design (conceptual, logical and physical model, normalization, processing and
+security mechanisms) is described in Polish, as section 3.1 of the course document, in
+[projekt-bazy-danych.md](projekt-bazy-danych.md).
+
 - **EF Core code-first** with migrations kept in `Infrastructure/Persistence/Migrations`; pending
   migrations are applied at startup by `DatabaseInitializer`, which then seeds roles, the
-  administrator account and (optionally) demo accounts.
+  administrator account and (optionally) demo accounts and demo data. `DemoDataSeeder` adds the
+  demo data through the domain model, in one transaction, with its own clock set to when each step
+  would have happened, so the database's constraints and triggers check it like any other data.
 - Tables and columns use **snake_case** names (`EFCore.NamingConventions`), the PostgreSQL convention.
   ASP.NET Core Identity tables are renamed to `users`, `roles`, `user_roles`, ….
 - Primary keys are **GUID v7** generated in the application: they are time-ordered (index friendly)
