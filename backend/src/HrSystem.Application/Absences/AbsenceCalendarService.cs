@@ -23,12 +23,14 @@ public sealed record AbsenceCalendarQuery([Required] DateOnly? From, [Required] 
 public sealed record AbsenceCalendarDto(DateOnly From, DateOnly To, IReadOnlyList<AbsenceCalendarRowDto> Employees);
 
 /// <param name="CanSeeDetails">
-/// Whether the signed-in user sees the types of the employee's absences: the employee, the people
-/// who decide on their requests, and HR do. Anyone else sees only that the employee is away, as the
-/// type may reveal e.g. an illness.
+/// Whether the signed-in user sees the employee's pending requests and the types of their absences:
+/// the employee, the people who decide on their requests, and HR do. Anyone else sees only that the
+/// employee will be away, once it is approved, as the type may reveal e.g. an illness.
 /// </param>
 /// <param name="CanReview">Whether the signed-in user decides on the employee's requests, and so can open them.</param>
-/// <param name="Absences">Approved and pending absences with a day in the range, by start date.</param>
+/// <param name="Absences">
+/// Absences with a day in the range, by start date: approved ones, and pending ones as <see cref="CanSeeDetails"/> allows.
+/// </param>
 public sealed record AbsenceCalendarRowDto(
     EntityRef Employee,
     EntityRef? Team,
@@ -38,7 +40,7 @@ public sealed record AbsenceCalendarRowDto(
 
 /// <param name="StartDate">The whole period, also where it reaches beyond the range.</param>
 /// <param name="Type">Null when the signed-in user may not see it (see <see cref="AbsenceCalendarRowDto.CanSeeDetails"/>).</param>
-/// <param name="Status">Approved or pending: a pending absence is planned, but not decided yet.</param>
+/// <param name="Status">Approved, or pending: requested, but not decided yet.</param>
 public sealed record AbsenceCalendarEntryDto(
     Guid Id,
     DateOnly StartDate,
@@ -48,8 +50,9 @@ public sealed record AbsenceCalendarEntryDto(
 
 /// <summary>
 /// The absence calendar: who in a team, or in the company, is away when. Every signed-in user sees
-/// approved and pending absences of everyone; their types only as <see cref="AbsenceCalendarRowDto.CanSeeDetails"/>
-/// allows. Comments and decisions stay with the request (see <see cref="AbsenceRequestService"/>).
+/// everyone's approved absences; pending requests and the types only as
+/// <see cref="AbsenceCalendarRowDto.CanSeeDetails"/> allows. Comments and decisions stay with the
+/// request (see <see cref="AbsenceRequestService"/>).
 /// </summary>
 public sealed class AbsenceCalendarService(IAppDbContext db, ICurrentUser currentUser, Approvers approvers)
 {
@@ -102,6 +105,7 @@ public sealed class AbsenceCalendarService(IAppDbContext db, ICurrentUser curren
                         canSeeDetails,
                         row.CanReview,
                         absences[row.Employee.Id]
+                            .Where(r => canSeeDetails || r.Status == AbsenceRequestStatus.Approved)
                             .Select(r => new AbsenceCalendarEntryDto(r.Id, r.StartDate, r.EndDate, canSeeDetails ? r.Type : null, r.Status))
                             .ToList());
                 })

@@ -77,7 +77,11 @@ export function AbsenceCalendarGrid({
               )
             })}
             <Table.Th w={totalWidth} ta="center">
-              <Tooltip label="Dni robocze nieobecności w tym miesiącu (także oczekujące na decyzję)" multiline w={240}>
+              <Tooltip
+                label="Dni robocze nieobecności w tym miesiącu, łącznie z widocznymi wnioskami czekającymi na decyzję"
+                multiline
+                w={240}
+              >
                 <Text size="xs" fw={700}>
                   Dni
                 </Text>

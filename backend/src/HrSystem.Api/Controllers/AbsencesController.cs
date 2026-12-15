@@ -42,9 +42,9 @@ public sealed class AbsencesController(
     }
 
     /// <summary>
-    /// The absence calendar: approved and pending absences of a team's employees, or of everyone's,
-    /// in a range of at most a year. Their types are visible only to the employee, their approvers
-    /// and HR.
+    /// The absence calendar: absences of a team's employees, or of everyone's, in a range of at most a
+    /// year. Approved ones are visible to everyone; pending requests and the types only to the
+    /// employee, their approvers and HR.
     /// </summary>
     [HttpGet("calendar")]
     [ProducesResponseType<AbsenceCalendarDto>(StatusCodes.Status200OK)]

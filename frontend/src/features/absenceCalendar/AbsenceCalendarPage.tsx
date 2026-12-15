@@ -75,8 +75,8 @@ export function AbsenceCalendarPage() {
       <div>
         <Title order={2}>Kalendarz nieobecności</Title>
         <Text c="dimmed" size="sm">
-          Zatwierdzone nieobecności i wnioski czekające na decyzję. Rodzaj nieobecności widzą tylko pracownik, osoby
-          decydujące o jego wnioskach i dział HR; pozostali widzą jedynie, że pracownik jest nieobecny.
+          Wnioski czekające na decyzję i rodzaj nieobecności widzą tylko pracownik, osoby decydujące o jego wnioskach
+          i dział HR. Pozostali widzą jedynie zatwierdzone nieobecności, bez ich rodzaju.
         </Text>
       </div>
 
@@ -154,7 +154,7 @@ function Legend() {
         <LegendItem key={type} style={absenceStyle(type, 'Approved')} label={absenceTypeLabels[type]} />
       ))}
       <LegendItem style={absenceStyle(null, 'Approved')} label="Nieobecność (rodzaj niewidoczny)" />
-      <LegendItem style={absenceStyle(null, 'Pending')} label="Czeka na decyzję" />
+      <LegendItem style={absenceStyle('AnnualLeave', 'Pending')} label="Wniosek czeka na decyzję" />
       <LegendItem style={{ background: 'var(--mantine-color-gray-light)' }} label="Weekend lub święto" />
     </Group>
   )

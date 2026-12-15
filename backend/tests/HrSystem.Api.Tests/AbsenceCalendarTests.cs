@@ -16,7 +16,7 @@ public sealed class AbsenceCalendarTests(HrSystemApiFactory factory) : IClassFix
     private int NextYear => factory.Clock.GetBusinessToday().Year + 1;
 
     [Fact]
-    public async Task Calendar_ShowsApprovedAndPendingAbsences_AndTheirTypesOnlyToThoseWhoMaySeeThem()
+    public async Task Calendar_ShowsApprovedAbsencesToEveryone_AndPendingOnesAndTypesOnlyToThoseWhoMaySeeThem()
     {
         var team = await ArrangeAsync();
         var hr = await SignInAsync(HrSystemApiFactory.HrEmail);
@@ -35,7 +35,9 @@ public sealed class AbsenceCalendarTests(HrSystemApiFactory factory) : IClassFix
         (await team.Employee.CancelAbsenceAsync(withdrawn.Id)).EnsureSuccessStatusCode();
         await team.Employee.CreateAbsenceAsync("AnnualLeave", new DateOnly(NextYear, 10, 12), new DateOnly(NextYear, 10, 13));
         var colleagues = await team.Colleague.CreateAbsenceAsync("ChildCareLeave", monday.AddDays(2), monday.AddDays(2));
-        await outsider.CreateAbsenceAsync("AnnualLeave", monday, monday.AddDays(4));
+        // The outsider has no manager, so HR decides.
+        var outsiders = await outsider.CreateAbsenceAsync("AnnualLeave", monday, monday.AddDays(4));
+        (await hr.ApproveAbsenceAsync(outsiders.Id)).EnsureSuccessStatusCode();
 
         var asColleague = await team.Colleague.GetAbsenceCalendarAsync(from, to, team.TeamId);
         var asManager = await team.Manager.GetAbsenceCalendarAsync(from, to, team.TeamId);
@@ -49,34 +51,40 @@ public sealed class AbsenceCalendarTests(HrSystemApiFactory factory) : IClassFix
             asColleague.Employees.Select(r => r.Employee.Id).Order());
         Assert.All(asColleague.Employees, row => Assert.Equal(team.TeamId, row.Team!.Id));
 
-        // A colleague sees when the employee is away, but not why.
+        // A colleague sees when the employee is away, once it is approved, but not why.
         var seenByColleague = Row(asColleague, team.EmployeeId);
         Assert.Equal((false, false), (seenByColleague.CanSeeDetails, seenByColleague.CanReview));
-        AbsenceCalendarEntry[] withoutTypes =
-        [
-            new(approved.Id, new DateOnly(NextYear, 8, 27), from.AddDays(1), null, "Approved"),
-            new(pending.Id, monday, monday.AddDays(1), null, "Pending"),
-        ];
-        Assert.Equal(withoutTypes, seenByColleague.Absences);
+        Assert.Equal(
+            new AbsenceCalendarEntry(approved.Id, new DateOnly(NextYear, 8, 27), from.AddDays(1), null, "Approved"),
+            Assert.Single(seenByColleague.Absences));
         var own = Row(asColleague, team.ColleagueId);
-        Assert.Equal((true, "ChildCareLeave", colleagues.Id), (own.CanSeeDetails, Assert.Single(own.Absences).Type, own.Absences[0].Id));
+        Assert.Equal(
+            (true, "ChildCareLeave", "Pending", colleagues.Id),
+            (own.CanSeeDetails, Assert.Single(own.Absences).Type, own.Absences[0].Status, own.Absences[0].Id));
         Assert.Empty(Row(asColleague, team.ManagerId).Absences);
 
         // The manager decides on the employee's requests, HR sees everyone's, and the employee their own.
+        AbsenceCalendarEntry[] withTypes =
+        [
+            new(approved.Id, new DateOnly(NextYear, 8, 27), from.AddDays(1), "AnnualLeave", "Approved"),
+            new(pending.Id, monday, monday.AddDays(1), "SickLeave", "Pending"),
+        ];
         var seenByManager = Row(asManager, team.EmployeeId);
         Assert.Equal((true, true), (seenByManager.CanSeeDetails, seenByManager.CanReview));
-        Assert.Equal(["AnnualLeave", "SickLeave"], seenByManager.Absences.Select(a => a.Type));
+        Assert.Equal(withTypes, seenByManager.Absences);
+        Assert.Equal("ChildCareLeave", Assert.Single(Row(asManager, team.ColleagueId).Absences).Type);
         var seenByHr = Row(asHr, team.EmployeeId);
         Assert.Equal((true, false), (seenByHr.CanSeeDetails, seenByHr.CanReview));
-        Assert.Equal(["AnnualLeave", "SickLeave"], seenByHr.Absences.Select(a => a.Type));
+        Assert.Equal(withTypes, seenByHr.Absences);
         var seenByEmployee = Row(asEmployee, team.EmployeeId);
-        Assert.Equal((true, false, 2), (seenByEmployee.CanSeeDetails, seenByEmployee.CanReview, seenByEmployee.Absences.Length));
-        Assert.Null(Assert.Single(Row(asEmployee, team.ColleagueId).Absences).Type);
+        Assert.Equal((true, false), (seenByEmployee.CanSeeDetails, seenByEmployee.CanReview));
+        Assert.Equal(withTypes, seenByEmployee.Absences);
+        Assert.Empty(Row(asEmployee, team.ColleagueId).Absences);
 
         // Without a team: the whole company.
         Assert.Null(Row(company, outsiderId).Team);
-        Assert.Null(Assert.Single(Row(company, outsiderId).Absences).Type);
-        Assert.Equal(2, Row(company, team.EmployeeId).Absences.Length);
+        Assert.Equal((outsiders.Id, null), (Assert.Single(Row(company, outsiderId).Absences).Id, Row(company, outsiderId).Absences[0].Type));
+        Assert.Equal([approved.Id], Row(company, team.EmployeeId).Absences.Select(a => a.Id));
     }
 
     [Fact]

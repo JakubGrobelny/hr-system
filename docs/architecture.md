@@ -104,7 +104,7 @@ the application services check them:
 | Timesheet, absence request: approve or reject | the employee's **approvers**: their direct manager from the organization structure while the manager is employed (not the Manager role), and on the days of an active deputy assignment also the manager's **deputy**; for an employee without a manager, HR. Nobody decides on their own requests (403) |
 | Deputy assignment: create, revoke | the manager for themselves, HR for anyone; the assignment is visible to its manager, its deputy and HR, to anyone else it does not exist (404). The deputy cannot revoke it (403) |
 | Leave corrections, any employee's leave and requests | HR (role) |
-| Absence calendar (read only) | every signed-in user sees who is away and when; only the employee, their approvers and HR see the type of absence |
+| Absence calendar (read only) | every signed-in user sees everyone's approved absences; only the employee, their approvers and HR see pending requests and the type of absence |
 | Notification | only its recipient (marking someone else's as read: 404) |
 | Settlement period: close | administrators (role) |
 
@@ -248,19 +248,19 @@ stateDiagram-v2
 
 - `GET /api/absences/calendar?from&to&teamId` gives every signed-in user the absences of a team's
   employees, or of the whole company without `teamId`, for at most 366 days. It lists everyone
-  employed on at least one day of the range. Each employee comes with their approved and pending
-  absences that have a day in it, always as whole periods. Rejected and withdrawn requests are left out.
-- The **type** of an absence can be sensitive: sick leave is health data. Only these people see it:
+  employed on at least one day of the range. Each employee comes with their absences that have a
+  day in it, always as whole periods. Rejected and withdrawn requests are left out.
+- **Pending requests** and the **type** of an absence (sick leave is health data) are visible only to:
   - the employee;
   - the employee's **approvers**, who decide on their requests (see the table in §2.2);
   - HR.
 
-  Anyone else gets `type: null` and sees only that the employee is away. Comments and decisions
-  are never part of the calendar.
+  Anyone else sees only approved absences, with `type: null`: that the employee will be away, not
+  why. Comments and decisions are never part of the calendar.
 - The page `/absence-calendar` shows one month:
   - employees in rows (grouped by team when the whole company is shown) and days in columns;
   - weekends and public holidays shaded (from `GET /api/calendar/days`);
-  - approved absences filled and pending ones dashed;
+  - approved absences filled and pending ones (for those who see them) dashed;
   - the working days each person is away.
 
   It starts with the user's own team. The month, the team and the "only absent" filter are kept in

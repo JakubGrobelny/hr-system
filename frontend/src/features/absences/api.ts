@@ -126,7 +126,7 @@ export interface EmployeeLeave {
   requests: AbsenceRequest[]
 }
 
-/** An approved or pending absence in the absence calendar. */
+/** An absence in the absence calendar: approved, or pending for those who may see requests. */
 export interface AbsenceCalendarEntry {
   id: string
   /** The whole period (yyyy-mm-dd), also where it reaches beyond the requested range. */
@@ -140,7 +140,10 @@ export interface AbsenceCalendarEntry {
 export interface AbsenceCalendarRow {
   employee: EntityRef
   team: EntityRef | null
-  /** The signed-in user sees the types: it is them, they decide on the employee's requests, or they are HR. */
+  /**
+   * The signed-in user sees the pending requests and the types: it is them, they decide on the
+   * employee's requests, or they are HR. Anyone else sees only approved absences, without types.
+   */
   canSeeDetails: boolean
   /** The signed-in user decides on the employee's requests, so they can open them. */
   canReview: boolean
