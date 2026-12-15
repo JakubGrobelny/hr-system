@@ -8,8 +8,8 @@ namespace HrSystem.Application.Notifications;
 
 /// <summary>
 /// In-app notifications of the signed-in user. Other services add notifications with
-/// <see cref="NotifyAboutTimesheet"/> and <see cref="NotifyAboutAbsenceRequest"/>, so they are saved
-/// together with the change they report.
+/// <see cref="NotifyAboutTimesheet"/>, <see cref="NotifyAboutAbsenceRequest"/> and
+/// <see cref="NotifyAboutDeputyAssignment"/>, so they are saved together with the change they report.
 /// </summary>
 public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
 {
@@ -45,7 +45,15 @@ public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUs
                         n.AbsenceRequest.Type,
                         n.AbsenceRequest.StartDate,
                         n.AbsenceRequest.EndDate,
-                        new EntityRef(n.AbsenceRequest.Employee!.Id, n.AbsenceRequest.Employee.FirstName + " " + n.AbsenceRequest.Employee.LastName))))
+                        new EntityRef(n.AbsenceRequest.Employee!.Id, n.AbsenceRequest.Employee.FirstName + " " + n.AbsenceRequest.Employee.LastName)),
+                n.DeputyAssignment == null
+                    ? null
+                    : new NotificationDeputyAssignmentDto(
+                        n.DeputyAssignment.Id,
+                        new EntityRef(n.DeputyAssignment.Principal!.Id, n.DeputyAssignment.Principal.FirstName + " " + n.DeputyAssignment.Principal.LastName),
+                        new EntityRef(n.DeputyAssignment.Deputy!.Id, n.DeputyAssignment.Deputy.FirstName + " " + n.DeputyAssignment.Deputy.LastName),
+                        n.DeputyAssignment.StartDate,
+                        n.DeputyAssignment.EndDate)))
             .ToListAsync(cancellationToken);
 
         var unreadCount = await db.Notifications.CountAsync(n => n.RecipientId == me && n.ReadAt == null, cancellationToken);
@@ -96,6 +104,19 @@ public sealed class NotificationService(IAppDbContext db, ICurrentUser currentUs
         foreach (var recipientId in recipientIds.Distinct())
         {
             db.Notifications.Add(Notification.AboutAbsenceRequest(recipientId, type, actorId, absenceRequestId, now));
+        }
+    }
+
+    /// <summary>
+    /// Adds a notification about a deputy assignment for each recipient. Nothing is saved here: the
+    /// caller saves the notifications together with the assignment.
+    /// </summary>
+    public void NotifyAboutDeputyAssignment(IEnumerable<Guid> recipientIds, NotificationType type, Guid actorId, Guid deputyAssignmentId)
+    {
+        var now = timeProvider.GetUtcNow();
+        foreach (var recipientId in recipientIds.Distinct())
+        {
+            db.Notifications.Add(Notification.AboutDeputyAssignment(recipientId, type, actorId, deputyAssignmentId, now));
         }
     }
 

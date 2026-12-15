@@ -179,6 +179,17 @@ internal static class HttpClientExtensions
     public static Task<HttpResponseMessage> CancelAbsenceAsync(this HttpClient client, Guid id) =>
         client.PostAsync($"/api/absences/{id}/cancel", content: null);
 
+    /// <summary>Assigns a deputy to the signed-in user, or (for HR) to <paramref name="principalId"/>.</summary>
+    public static Task<HttpResponseMessage> AssignDeputyAsync(
+        this HttpClient client, Guid deputyId, DateOnly startDate, DateOnly endDate, Guid? principalId = null) =>
+        client.PostAsJsonAsync("/api/deputies", new { principalId, deputyId, startDate, endDate });
+
+    public static Task<HttpResponseMessage> RevokeDeputyAsync(this HttpClient client, Guid id) =>
+        client.PostAsync($"/api/deputies/{id}/revoke", content: null);
+
+    public static async Task<MyDeputies> GetMyDeputiesAsync(this HttpClient client) =>
+        (await client.GetFromJsonAsync<MyDeputies>("/api/deputies"))!;
+
     /// <summary>The client must be signed in as HR.</summary>
     public static async Task<EmployeeLeave> GetEmployeeLeaveAsync(this HttpClient client, Guid employeeId, int year) =>
         (await client.GetFromJsonAsync<EmployeeLeave>($"/api/hr/employees/{employeeId}/leave/{year}"))!;

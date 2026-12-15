@@ -91,7 +91,25 @@ internal sealed record Notification(
     bool IsRead,
     Ref Actor,
     NotificationTimesheet? Timesheet,
-    NotificationAbsenceRequest? AbsenceRequest);
+    NotificationAbsenceRequest? AbsenceRequest,
+    NotificationDeputyAssignment? DeputyAssignment);
+
+internal sealed record NotificationDeputyAssignment(Guid Id, Ref Principal, Ref Deputy, DateOnly StartDate, DateOnly EndDate);
+
+internal sealed record DeputyAssignment(
+    Guid Id,
+    Ref Principal,
+    Ref Deputy,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    string Status,
+    Ref CreatedBy,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? RevokedAt,
+    Ref? RevokedBy,
+    bool CanRevoke);
+
+internal sealed record MyDeputies(bool CanAssign, DeputyAssignment[] AsPrincipal, DeputyAssignment[] AsDeputy);
 
 internal sealed record NotificationList(Notification[] Items, int UnreadCount);
 

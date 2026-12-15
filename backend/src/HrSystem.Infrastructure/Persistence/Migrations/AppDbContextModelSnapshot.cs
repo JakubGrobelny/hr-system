@@ -27,7 +27,7 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "absence_request_status", new[] { "approved", "cancelled", "pending", "rejected" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "absence_type", new[] { "annual_leave", "child_care_leave", "occasional_leave", "on_demand_leave", "sick_leave", "unpaid_leave" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "notification_type", new[] { "absence_approved", "absence_cancelled", "absence_rejected", "absence_requested", "timesheet_approved", "timesheet_rejected", "timesheet_submitted" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "notification_type", new[] { "absence_approved", "absence_cancelled", "absence_rejected", "absence_requested", "deputy_assigned", "deputy_revoked", "timesheet_approved", "timesheet_rejected", "timesheet_submitted" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "project_status", new[] { "active", "archived", "closed" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "timesheet_status", new[] { "approved", "rejected", "submitted" });
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
@@ -192,6 +192,70 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HrSystem.Domain.Approvals.DeputyAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("DeputyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deputy_id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<Guid>("PrincipalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("principal_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_deputy_assignments");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_deputy_assignments_created_by_id");
+
+                    b.HasIndex("DeputyId")
+                        .HasDatabaseName("ix_deputy_assignments_deputy_id");
+
+                    b.HasIndex("PrincipalId")
+                        .HasDatabaseName("ix_deputy_assignments_principal_id");
+
+                    b.HasIndex("RevokedById")
+                        .HasDatabaseName("ix_deputy_assignments_revoked_by_id");
+
+                    b.ToTable("deputy_assignments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_deputy_assignments_not_self", "deputy_id <> principal_id");
+
+                            t.HasCheckConstraint("ck_deputy_assignments_period", "start_date <= end_date");
+
+                            t.HasCheckConstraint("ck_deputy_assignments_revocation", "(revoked_at IS NULL) = (revoked_by_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("HrSystem.Domain.Employees.Employee", b =>
                 {
                     b.Property<Guid>("Id")
@@ -301,6 +365,10 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("DeputyAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deputy_assignment_id");
+
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at");
@@ -326,6 +394,9 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex("ActorId")
                         .HasDatabaseName("ix_notifications_actor_id");
 
+                    b.HasIndex("DeputyAssignmentId")
+                        .HasDatabaseName("ix_notifications_deputy_assignment_id");
+
                     b.HasIndex("TimesheetId")
                         .HasDatabaseName("ix_notifications_timesheet_id");
 
@@ -339,7 +410,7 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("notifications", null, t =>
                         {
-                            t.HasCheckConstraint("ck_notifications_subject", "(type::text IN ('timesheet_submitted', 'timesheet_approved', 'timesheet_rejected')) = (timesheet_id IS NOT NULL)\nAND (type::text IN ('absence_requested', 'absence_approved', 'absence_rejected', 'absence_cancelled'))\n    = (absence_request_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_notifications_subject", "(type::text IN ('timesheet_submitted', 'timesheet_approved', 'timesheet_rejected')) = (timesheet_id IS NOT NULL)\nAND (type::text IN ('absence_requested', 'absence_approved', 'absence_rejected', 'absence_cancelled'))\n    = (absence_request_id IS NOT NULL)\nAND (type::text IN ('deputy_assigned', 'deputy_revoked')) = (deputy_assignment_id IS NOT NULL)");
                         });
                 });
 
@@ -1048,6 +1119,44 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("HrSystem.Domain.Approvals.DeputyAssignment", b =>
+                {
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deputy_assignments_employees_created_by_id");
+
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "Deputy")
+                        .WithMany()
+                        .HasForeignKey("DeputyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deputy_assignments_employees_deputy_id");
+
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "Principal")
+                        .WithMany()
+                        .HasForeignKey("PrincipalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_deputy_assignments_employees_principal_id");
+
+                    b.HasOne("HrSystem.Domain.Employees.Employee", "RevokedBy")
+                        .WithMany()
+                        .HasForeignKey("RevokedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_deputy_assignments_employees_revoked_by_id");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Deputy");
+
+                    b.Navigation("Principal");
+
+                    b.Navigation("RevokedBy");
+                });
+
             modelBuilder.Entity("HrSystem.Domain.Employees.Employee", b =>
                 {
                     b.HasOne("HrSystem.Domain.Employees.Employee", "Manager")
@@ -1090,6 +1199,12 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_notifications_employees_actor_id");
 
+                    b.HasOne("HrSystem.Domain.Approvals.DeputyAssignment", "DeputyAssignment")
+                        .WithMany()
+                        .HasForeignKey("DeputyAssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_notifications_deputy_assignments_deputy_assignment_id");
+
                     b.HasOne("HrSystem.Domain.Employees.Employee", "Recipient")
                         .WithMany()
                         .HasForeignKey("RecipientId")
@@ -1106,6 +1221,8 @@ namespace HrSystem.Infrastructure.Persistence.Migrations
                     b.Navigation("AbsenceRequest");
 
                     b.Navigation("Actor");
+
+                    b.Navigation("DeputyAssignment");
 
                     b.Navigation("Recipient");
 

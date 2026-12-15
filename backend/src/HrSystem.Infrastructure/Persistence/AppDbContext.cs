@@ -1,6 +1,7 @@
 using HrSystem.Application.Abstractions;
 using HrSystem.Application.TimeTracking;
 using HrSystem.Domain.Absences;
+using HrSystem.Domain.Approvals;
 using HrSystem.Domain.Common;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
@@ -50,6 +51,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, TimePro
     public DbSet<AbsenceRequest> AbsenceRequests => Set<AbsenceRequest>();
 
     public DbSet<LeaveAdjustment> LeaveAdjustments => Set<LeaveAdjustment>();
+
+    public DbSet<DeputyAssignment> DeputyAssignments => Set<DeputyAssignment>();
 
     /// <inheritdoc />
     /// <remarks>The advisory lock's key comes from <c>leave_balance_lock_key</c> (AddAbsences migration).</remarks>

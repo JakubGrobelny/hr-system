@@ -1,5 +1,6 @@
 using HrSystem.Application.TimeTracking;
 using HrSystem.Domain.Absences;
+using HrSystem.Domain.Approvals;
 using HrSystem.Domain.Employees;
 using HrSystem.Domain.Notifications;
 using HrSystem.Domain.Organization;
@@ -44,6 +45,8 @@ public interface IAppDbContext
     DbSet<AbsenceRequest> AbsenceRequests { get; }
 
     DbSet<LeaveAdjustment> LeaveAdjustments { get; }
+
+    DbSet<DeputyAssignment> DeputyAssignments { get; }
 
     /// <summary>
     /// Database operations beyond the sets, e.g. an explicit transaction when one use case needs

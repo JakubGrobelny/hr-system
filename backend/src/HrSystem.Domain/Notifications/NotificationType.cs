@@ -23,4 +23,10 @@ public enum NotificationType
 
     /// <summary>To the approvers: an employee has cancelled an approved absence.</summary>
     AbsenceCancelled,
+
+    /// <summary>To the deputy (and the principal, if HR assigned them): a deputy has been assigned.</summary>
+    DeputyAssigned,
+
+    /// <summary>To the deputy (and the principal, if HR revoked it): a deputy assignment has been revoked.</summary>
+    DeputyRevoked,
 }

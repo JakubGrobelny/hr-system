@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<TimesheetService>();
         services.AddScoped<Approvers>();
         services.AddScoped<ApprovalService>();
+        services.AddScoped<DeputyService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<CalendarService>();
         services.AddScoped<SettlementPeriodService>();
