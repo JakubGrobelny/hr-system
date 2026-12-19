@@ -12,8 +12,9 @@ services:
       # Login roles created by db/init/01-roles.sh on the first start of an empty volume.
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:-migrator}
       DB_API_PASSWORD: ${DB_API_PASSWORD:-api}
+    # Published on the loopback interface only: not reachable from other machines.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -45,8 +46,9 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    # Loopback only; Windows still reaches it at http://localhost:8080 through WSL's localhost forwarding.
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - api
 
